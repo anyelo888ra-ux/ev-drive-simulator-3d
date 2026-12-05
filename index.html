@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EV Drive Simulator 3D — Selector de Versiones</title>
+    <!-- Favicon SVG Rojo con Rayo EV -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23e82127'/><path d='M56 15L24 55h24l-6 30 34-40H52l4-30z' fill='%23ffffff'/></svg>">
+    <style>
+        :root {
+            --bg-dark: #090a0f;
+            --card-bg: #12151f;
+            --card-border: #222738;
+            --tesla-red: #e82127;
+            --tesla-red-hover: #ff2a32;
+            --neon-blue: #00d2ff;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --badge-green: #10b981;
+            --badge-amber: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image:
+                radial-gradient(circle at 15% 15%, rgba(232, 33, 39, 0.12), transparent 35%),
+                radial-gradient(circle at 85% 85%, rgba(0, 210, 255, 0.10), transparent 35%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem 1rem;
+        }
+
+        .container {
+            max-width: 1040px;
+            width: 100%;
+        }
+
+        .disclaimer {
+            background: rgba(232, 33, 39, 0.1);
+            border: 1px solid rgba(232, 33, 39, 0.35);
+            color: #fca5a5;
+            padding: 0.75rem 1rem;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2.5rem;
+        }
+
+        .logo-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--card-border);
+            padding: 0.35rem 0.9rem;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: var(--neon-blue);
+            margin-bottom: 1rem;
+        }
+
+        h1 {
+            font-size: clamp(2rem, 5vw, 3rem);
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            margin-bottom: 0.5rem;
+        }
+
+        h1 span {
+            color: var(--tesla-red);
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1.05rem;
+            max-width: 620px;
+            margin: 0 auto 1.5rem;
+        }
+
+        .cta-container {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .btn-primary {
+            background: var(--tesla-red);
+            color: white;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 1.05rem;
+            padding: 0.9rem 2rem;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.6rem;
+            box-shadow: 0 8px 25px rgba(232, 33, 39, 0.4);
+            transition: transform 0.2s, background 0.2s, box-shadow 0.2s;
+        }
+
+        .btn-primary:hover {
+            background: var(--tesla-red-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 12px 30px rgba(232, 33, 39, 0.55);
+        }
+
+        .btn-github {
+            background: var(--card-bg);
+            color: var(--text-main);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 1rem;
+            padding: 0.9rem 1.5rem;
+            border-radius: 12px;
+            border: 1px solid var(--card-border);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .btn-github:hover {
+            border-color: var(--text-muted);
+            background: #191d2b;
+        }
+
+        .section-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            border-bottom: 1px solid var(--card-border);
+            padding-bottom: 0.75rem;
+        }
+
+        .versions-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.25rem;
+            margin-bottom: 3rem;
+        }
+
+        .version-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 1.4rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+
+        .version-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+
+        .version-card.latest {
+            border-color: rgba(232, 33, 39, 0.6);
+            box-shadow: 0 0 25px rgba(232, 33, 39, 0.12);
+        }
+
+        .version-card.upcoming {
+            border-color: rgba(245, 158, 11, 0.45);
+            background: linear-gradient(180deg, rgba(245, 158, 11, 0.06) 0%, var(--card-bg) 45%);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.65rem;
+        }
+
+        .version-tag {
+            font-size: 1.2rem;
+            font-weight: 800;
+        }
+
+        .badge {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0.25rem 0.6rem;
+            border-radius: 6px;
+            text-transform: uppercase;
+        }
+
+        .badge-latest {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--badge-green);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+        }
+
+        .badge-upcoming {
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--badge-amber);
+            border: 1px solid rgba(245, 158, 11, 0.4);
+        }
+
+        .badge-archive {
+            background: rgba(156, 163, 175, 0.15);
+            color: var(--text-muted);
+            border: 1px solid rgba(156, 163, 175, 0.3);
+        }
+
+        .version-name {
+            font-size: 0.98rem;
+            font-weight: 600;
+            color: var(--neon-blue);
+            margin-bottom: 0.75rem;
+        }
+
+        .version-card.upcoming .version-name {
+            color: #fcd34d;
+        }
+
+        .features-list {
+            list-style: none;
+            margin-bottom: 1.4rem;
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            line-height: 1.5;
+        }
+
+        .features-list li {
+            margin-bottom: 0.45rem;
+            padding-left: 1.15rem;
+            position: relative;
+        }
+
+        .features-list li::before {
+            content: "•";
+            color: var(--tesla-red);
+            font-weight: bold;
+            position: absolute;
+            left: 0;
+        }
+
+        .version-card.upcoming .features-list li::before {
+            color: var(--badge-amber);
+        }
+
+        .btn-launch {
+            display: block;
+            width: 100%;
+            text-align: center;
+            padding: 0.75rem;
+            border-radius: 10px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.92rem;
+            background: rgba(255, 255, 255, 0.07);
+            color: var(--text-main);
+            border: 1px solid var(--card-border);
+            transition: background 0.2s, border-color 0.2s;
+        }
+
+        .btn-launch:hover {
+            background: rgba(255, 255, 255, 0.14);
+            border-color: var(--text-main);
+        }
+
+        .version-card.latest .btn-launch {
+            background: var(--tesla-red);
+            border-color: var(--tesla-red);
+            color: white;
+        }
+
+        .version-card.latest .btn-launch:hover {
+            background: var(--tesla-red-hover);
+        }
+
+        .btn-upcoming {
+            background: rgba(245, 158, 11, 0.12);
+            color: #fcd34d;
+            border: 1px dashed rgba(245, 158, 11, 0.45);
+            cursor: not-allowed;
+            opacity: 0.85;
+        }
+
+        footer {
+            margin-top: auto;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            padding-top: 2rem;
+            border-top: 1px solid var(--card-border);
+            width: 100%;
+        }
+
+        footer a {
+            color: var(--neon-blue);
+            text-decoration: none;
+        }
+
+        footer a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="disclaimer">
+            ⚠️ <strong>Proyecto Fan-Made Open Source:</strong> Este simulador 3D es un desarrollo independiente con fines educativos y de entretenimiento. No está afiliado ni respaldado oficialmente por Tesla, Inc.
+        </div>
+
+        <header>
+            <div class="logo-badge">⚡ Three.js • WebRTC P2P • Multi-LLM AI</div>
+            <h1>EV DRIVE <span>SIMULATOR 3D</span></h1>
+            <p class="subtitle">Selecciona la versión del simulador que deseas ejecutar o revisa los próximos lanzamientos del proyecto.</p>
+
+            <div class="cta-container">
+                <a href="versions/v3.html" class="btn-primary">
+                    🚀 Jugar Última Versión (v3.0)
+                </a>
+                <!-- Cambia este enlace por la URL real de tu repositorio público -->
+                <a href="https://github.com/anyelo888ra-ux" target="_blank" rel="noopener noreferrer" class="btn-github">
+                    💻 Código en GitHub
+                </a>
+            </div>
+        </header>
+
+        <h2 class="section-title">📂 Historial y Próximas Versiones</h2>
+
+        <div class="versions-grid" id="versions-container">
+
+            <!-- VERSIÓN 3.1 (COMING SOON — EDITABLE MANUALMENTE) -->
+            <div class="version-card upcoming" id="card-v3-1">
+                <div>
+                    <div class="card-header">
+                        <span class="version-tag">v3.1</span>
+                        <span class="badge badge-upcoming">Coming Soon</span>
+                    </div>
+                    <div class="version-name">Achievements & Discord Auth</div>
+                    <ul class="features-list">
+                        <li>Logro "Yes, I'm Real" (c00lkidd_v2ytoficial)</li>
+                        <li>Login Discord en localStorage con hash</li>
+                        <li>Detector anti-fake de identidad</li>
+                        <li>Logro "What the hell—what is a bot or AI doing here?" por movimientos</li>
+                    </ul>
+                </div>
+                <!-- Cuando tengas versions/v3.1.html listo, cambia el enlace y quita la clase btn-upcoming -->
+                <a href="#card-v3-1" aria-disabled="true" onclick="event.preventDefault();" class="btn-launch btn-upcoming">
+                    ⏳ Próximamente (v3.1)
+                </a>
+            </div>
+
+            <!-- VERSIÓN 3.0 (ACTUAL) -->
+            <div class="version-card latest">
+                <div>
+                    <div class="card-header">
+                        <span class="version-tag">v3.0</span>
+                        <span class="badge badge-latest">Actual • Estable</span>
+                    </div>
+                    <div class="version-name">Final Launch (Fusión Total)</div>
+                    <ul class="features-list">
+                        <li>Radio FM con 15 emisoras sintetizadas</li>
+                        <li>FSD Real (Chill, Standard, Mad Max) + Radar</li>
+                        <li>Sentry Mode 360° con registro de eventos</li>
+                        <li>Grok / Multi-LLM AI (ChatGPT, Gemini, Groq)</li>
+                        <li>4 Minijuegos Arcade + Voz P2P WebRTC</li>
+                    </ul>
+                </div>
+                <a href="versions/v3.html" class="btn-launch">Iniciar v3.0 →</a>
+            </div>
+
+            <!-- VERSIÓN 2.0 -->
+            <div class="version-card">
+                <div>
+                    <div class="card-header">
+                        <span class="version-tag">v2.0</span>
+                        <span class="badge badge-archive">Archivo</span>
+                    </div>
+                    <div class="version-name">Mega Update</div>
+                    <ul class="features-list">
+                        <li>Garaje ampliado a 8 vehículos (Cybercab, Semi, X)</li>
+                        <li>6 biomas conectados (Playa, Gigafactory, etc.)</li>
+                        <li>Asistente de voz Grok AI local</li>
+                        <li>Soporte WebXR VR, Gamepad y controles táctiles</li>
+                        <li>Tesla Toybox (Light Show, Santa, Sketchpad)</li>
+                    </ul>
+                </div>
+                <a href="versions/v2.html" class="btn-launch">Iniciar v2.0 →</a>
+            </div>
+
+            <!-- VERSIÓN 1.0 -->
+            <div class="version-card">
+                <div>
+                    <div class="card-header">
+                        <span class="version-tag">v1.0</span>
+                        <span class="badge badge-archive">Archivo</span>
+                    </div>
+                    <div class="version-name">Base Simulator</div>
+                    <ul class="features-list">
+                        <li>Motor 3D en Three.js (cámara interior y exterior)</li>
+                        <li>4 zonas iniciales: Ciudad, Desierto, Supercharger y Camper</li>
+                        <li>Pantalla central Tesla OS v12 interactiva</li>
+                        <li>YouTube Theater (+10 coins/min) y Arcade básico</li>
+                        <li>Multijugador P2P serverless inicial</li>
+                    </ul>
+                </div>
+                <a href="versions/v1.html" class="btn-launch">Iniciar v1.0 →</a>
+            </div>
+
+        </div>
+
+        <footer>
+            Desarrollado por <strong>anyelo888ra-ux</strong> • Licencia Open Source MIT • Listo para <a href="https://pages.github.com/" target="_blank" rel="noopener noreferrer">GitHub Pages</a> &amp; <a href="https://vercel.com/" target="_blank" rel="noopener noreferrer">Vercel</a>
+        </footer>
+    </div>
+
+</body>
+</html>
