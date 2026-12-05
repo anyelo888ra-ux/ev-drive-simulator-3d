@@ -1,0 +1,3413 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>EV Drive 3D v3.0 — Final Launch (Unofficial Tesla Simulator)</title>
+
+  <!-- 1. Inline SVG Data-URI Favicon (Red EV Emblem + Lightning Bolt) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ef4444'/%3E%3Cstop offset='100%25' stop-color='%23991b1b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23090b10'/%3E%3Ccircle cx='32' cy='32' r='25' fill='url(%23g)' stroke='%23fca5a5' stroke-opacity='0.35' stroke-width='2'/%3E%3Cpath d='M35 12L18 35h12l-1 17 17-23H34l1-17z' fill='%23ffffff'/%3E%3C/svg%3E" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- PeerJS for Serverless P2P Multiplayer + WebRTC Audio Calls -->
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    * { font-family: 'Inter', sans-serif; user-select: none; -webkit-user-select: none; box-sizing: border-box; }
+    body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #07090e; color: #f3f4f6; }
+    #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; touch-action: none; }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.04); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.38); }
+
+    /* Tesla OS Glassmorphism */
+    .tesla-glass {
+      background: rgba(13, 16, 23, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .tesla-panel {
+      background: rgba(18, 21, 30, 0.96);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(1.06); }
+    }
+    .pulse-glow { animation: pulseGlow 1.4s infinite ease-in-out; }
+
+    @keyframes voiceWave {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.65); }
+      50% { box-shadow: 0 0 0 12px rgba(56, 189, 248, 0); }
+    }
+    .voice-listening { animation: voiceWave 1.2s infinite; }
+
+    input, textarea, select { user-select: text !important; -webkit-user-select: text !important; }
+  </style>
+</head>
+<body>
+
+  <!-- 3D Viewport Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- ==================== 1. MAIN MENU & LEGAL DISCLAIMER ==================== -->
+  <div id="main-menu" class="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-gradient-to-br from-black/95 via-zinc-950/92 to-slate-900/95 overflow-y-auto">
+    <div class="w-full max-w-6xl tesla-panel rounded-3xl p-4 sm:p-7 shadow-2xl my-auto">
+
+      <!-- Unofficial Tesla Disclaimer -->
+      <div class="mb-4 p-3.5 sm:p-4 rounded-2xl bg-amber-500/10 border border-amber-400/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <span class="text-2xl mt-0.5">⚠️</span>
+          <div>
+            <h3 class="text-amber-300 font-bold text-xs sm:text-sm uppercase tracking-wider">Aviso Importante — Proyecto Fan-Made No Oficial</h3>
+            <p class="text-xs text-zinc-300 mt-0.5 leading-relaxed">
+              Este simulador 3D es un proyecto independiente creado por fans con fines educativos y de entretenimiento. <strong>No está afiliado, patrocinado ni respaldado oficialmente por Tesla, Inc.</strong>
+            </p>
+          </div>
+        </div>
+        <a href="https://www.tesla.com" target="_blank" rel="noopener noreferrer"
+           class="shrink-0 px-4 py-2.5 rounded-xl bg-white text-black hover:bg-zinc-200 font-bold text-xs sm:text-sm transition flex items-center gap-2 shadow-lg">
+          <span>Web Oficial Tesla.com</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+        </a>
+      </div>
+
+      <!-- Menu Header: Title, Pilot Name, Coins, README.md & Log de Updates -->
+      <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-4 border-b border-white/10">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-red-600 text-white tracking-wider">V3.0 FINAL LAUNCH</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30">🎙️ Grok / Multi-LLM AI</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">📡 15 FM + FSD + Sentry</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-400/30">🌐 3 Nodos P2P + Voz Beta</span>
+          </div>
+          <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white mt-1.5">EV DRIVE <span class="text-red-500">SIMULATOR 3D</span> <span class="text-base sm:text-xl text-zinc-400 font-bold">v3.0</span></h1>
+          <p class="text-xs text-zinc-400 mt-1">8 Vehículos • 6 Biomas • Radio FM (15 Emisoras) • FSD Real • Sentry Mode • Arcade (4 Juegos) • P2P Ride-Along</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+          <div class="flex-1 sm:flex-initial bg-black/45 border border-white/10 rounded-2xl px-3.5 py-2">
+            <label class="block text-[10px] uppercase tracking-wider text-zinc-400">Nombre de Piloto</label>
+            <input id="player-name-input" type="text" maxlength="16" value="Piloto_EV"
+                   class="bg-transparent text-white font-bold text-sm focus:outline-none w-32 border-b border-white/20 focus:border-red-500 pb-0.5" />
+          </div>
+
+          <div class="bg-gradient-to-r from-amber-500/20 to-yellow-500/10 border border-amber-400/35 rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-amber-500/20 flex items-center justify-center text-lg">🪙</div>
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-amber-300/80 font-bold">Tus Coins</div>
+              <div id="menu-coins-display" class="text-base font-black text-amber-300">0</div>
+            </div>
+          </div>
+
+          <button onclick="openReadmeModal()" class="px-3.5 py-2.5 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-bold text-xs transition flex items-center gap-1.5">
+            <span>📄</span> <span>README.md</span>
+          </button>
+
+          <button onclick="openUpdatesModal()" class="px-3.5 py-2.5 rounded-2xl bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-400/35 text-fuchsia-200 font-bold text-xs transition flex items-center gap-1.5">
+            <span>📋</span> <span>Log de Updates</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 8-Vehicle Garage -->
+      <div class="mt-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2.5">
+          <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+            <span>🚘 Garaje y Concesionario (8 Modelos Únicos)</span>
+          </h2>
+          <span class="text-[11px] text-amber-300/90 font-medium">💡 +5 coins/min activo en la web • +10 coins/min viendo YouTube en el auto</span>
+        </div>
+
+        <div id="garage-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 max-h-[38vh] overflow-y-auto pr-1">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+
+      <!-- Footer Controls & Launch CTA -->
+      <div class="mt-4 pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-400">
+          <span class="px-2 py-1 rounded-lg bg-white/5 border border-white/10"><b>WASD</b> Conducir</span>
+          <span class="px-2 py-1 rounded-lg bg-white/5 border border-white/10"><b>C</b> Cámara</span>
+          <span class="px-2 py-1 rounded-lg bg-white/5 border border-white/10"><b>T</b> Pantalla OS</span>
+          <span class="px-2 py-1 rounded-lg bg-white/5 border border-white/10"><b>V</b> Voz IA</span>
+          <span class="px-2 py-1 rounded-lg bg-white/5 border border-white/10"><b>P</b> FSD Autopilot</span>
+          <span class="px-2 py-1 rounded-lg bg-white/5 border border-white/10"><b>G</b> Alas/Puertas</span>
+        </div>
+
+        <div class="flex items-center gap-2.5 w-full sm:w-auto">
+          <button onclick="openSettingsModal()" class="flex-1 sm:flex-initial px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs sm:text-sm transition">
+            ⚙️ Ajustes / Móvil
+          </button>
+          <button onclick="startGame()" class="flex-1 sm:flex-initial px-8 py-3 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-black text-sm sm:text-base shadow-lg shadow-red-600/30 transition transform hover:scale-[1.02]">
+            Conducir v3.0 →
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. TOP HUD IN-GAME ==================== -->
+  <div id="game-hud" class="hidden fixed inset-x-0 top-0 z-20 p-2 sm:p-3.5 pointer-events-none flex flex-wrap items-start justify-between gap-2">
+
+    <!-- Left: Speedometer, FSD Mode, Sentry Badge, Battery & Zone -->
+    <div class="pointer-events-auto tesla-glass rounded-2xl p-2.5 sm:p-3 flex items-center gap-2.5 sm:gap-3.5 shadow-xl">
+      <div class="flex items-baseline gap-1.5 border-r border-white/10 pr-2.5 sm:pr-3.5">
+        <span id="hud-speed" class="text-2xl sm:text-3xl font-black tracking-tight text-white">0</span>
+        <div class="flex flex-col">
+          <span class="text-[9px] text-zinc-400 font-bold">KM/H</span>
+          <span id="hud-gear" class="text-xs font-black text-red-400">P</span>
+        </div>
+      </div>
+
+      <div class="flex flex-col min-w-[98px] sm:min-w-[116px]">
+        <div class="flex items-center justify-between text-xs font-bold">
+          <span id="hud-battery-pct" class="text-emerald-400">100%</span>
+          <span id="hud-range-km" class="text-zinc-300">540 km</span>
+        </div>
+        <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden mt-1">
+          <div id="hud-battery-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 100%"></div>
+        </div>
+        <span id="hud-zone-label" class="text-[10px] text-zinc-400 mt-1 truncate">🏙️ Ciudad Neon</span>
+      </div>
+
+      <!-- FSD Toggle + Profile Pill -->
+      <div class="flex flex-col gap-1">
+        <button id="hud-autopilot-btn" onclick="toggleAutopilot()"
+                class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold text-zinc-200 transition flex items-center gap-1.5 border border-white/10">
+          <span class="w-2 h-2 rounded-full bg-zinc-400" id="hud-ap-dot"></span>
+          <span>FSD: <b id="hud-fsd-profile-label">Standard</b></span>
+        </button>
+        <button id="hud-sentry-btn" onclick="toggleSentryMode()"
+                class="px-2.5 py-1 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-[10px] font-bold text-red-300 border border-red-500/30 transition flex items-center justify-between gap-1">
+          <span>👁️ Sentry</span>
+          <span id="hud-sentry-status">ON</span>
+        </button>
+      </div>
+
+      <!-- Voice AI Button -->
+      <button id="hud-voice-btn" onclick="triggerVoiceAI()"
+              class="px-2.5 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-xs font-bold text-sky-300 transition flex items-center gap-1" title="Hablar con Tesla/Grok AI (Tecla V)">
+        <span>🎙️</span>
+        <span class="hidden md:inline">Voz IA</span>
+      </button>
+    </div>
+
+    <!-- Center: 6 Biomes Quick Travel Bar -->
+    <div class="pointer-events-auto hidden xl:flex tesla-glass rounded-2xl p-1.5 items-center gap-1 text-xs">
+      <button onclick="teleportTo('city')" class="px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-zinc-200 font-semibold transition">🏙️ Ciudad</button>
+      <button onclick="teleportTo('supercharger')" class="px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-red-300 font-semibold transition">⚡ Supercharger</button>
+      <button onclick="teleportTo('beach')" class="px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-cyan-300 font-semibold transition">🏖️ Playa</button>
+      <button onclick="teleportTo('desert')" class="px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-amber-300 font-semibold transition">🏜️ Desierto</button>
+      <button onclick="teleportTo('camper')" class="px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-emerald-300 font-semibold transition">⛺ Camper</button>
+      <button onclick="teleportTo('gigafactory')" class="px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-purple-300 font-semibold transition">🏭 Gigafactory</button>
+    </div>
+
+    <!-- Right: Coins, Gamepad, Camera, Tesla OS, P2P, VR, Settings, Menu -->
+    <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <div class="tesla-glass rounded-2xl px-2.5 py-1.5 sm:px-3 sm:py-2 flex items-center gap-2">
+        <span class="text-sm sm:text-base">🪙</span>
+        <div>
+          <div class="text-xs font-black text-amber-300"><span id="hud-coins">0</span></div>
+          <div class="w-12 sm:w-16 h-1 bg-white/10 rounded-full overflow-hidden mt-0.5">
+            <div id="hud-coin-timer-bar" class="h-full bg-amber-400 transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="gamepad-badge" class="hidden tesla-glass rounded-2xl px-2.5 py-2 text-xs font-bold text-purple-300 border-purple-400/40">
+        🎮 Mando
+      </div>
+
+      <button onclick="toggleCameraView()" class="tesla-glass hover:bg-white/15 px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-2xl text-xs font-bold text-white transition" title="Tecla C">
+        🎥 <span id="hud-cam-label" class="hidden sm:inline">Interior</span>
+      </button>
+
+      <button onclick="toggleInfotainment(true)" class="bg-red-600 hover:bg-red-500 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl text-xs font-black text-white shadow-lg shadow-red-600/30 transition" title="Tecla T">
+        🖥️ <span class="hidden sm:inline">Pantalla Tesla</span><span class="sm:hidden">OS</span>
+      </button>
+
+      <button onclick="toggleMultiplayerModal(true)" class="tesla-glass hover:bg-white/15 px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-2xl text-xs font-bold text-sky-300 transition flex items-center gap-1">
+        <span>🌐</span>
+        <span id="hud-peer-count" class="px-1.5 rounded-full bg-sky-500/20 text-[10px]">1</span>
+      </button>
+
+      <button id="vr-btn" onclick="enterVRMode()" class="tesla-glass hover:bg-white/15 px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-2xl text-xs font-bold text-fuchsia-300 transition" title="Modo Realidad Virtual WebXR">
+        🥽 VR
+      </button>
+
+      <button onclick="openSettingsModal()" class="tesla-glass hover:bg-white/15 p-2 sm:p-2.5 rounded-2xl text-xs font-bold text-white transition" title="Ajustes">
+        ⚙️
+      </button>
+
+      <button onclick="returnToMenu()" class="tesla-glass hover:bg-white/15 px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-2xl text-xs font-bold text-zinc-300 transition">
+        Menú
+      </button>
+    </div>
+  </div>
+
+  <!-- Passenger / Ride-Along Banner -->
+  <div id="ride-along-banner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-20 tesla-glass border-sky-400/60 px-4 py-2 rounded-2xl flex items-center gap-3 shadow-2xl">
+    <span class="text-lg"> passenger 🧳</span>
+    <div class="text-xs">
+      <div class="font-black text-sky-300">Modo Pasajero Activo</div>
+      <div class="text-zinc-200">Viajando dentro del auto de <b id="ride-along-target-name">Jugador</b></div>
+    </div>
+    <button onclick="exitRideAlong()" class="px-3 py-1 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold">Bajarme</button>
+  </div>
+
+  <!-- Supercharger V4 Banner -->
+  <div id="charging-banner" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-20 tesla-glass border-emerald-500/50 px-5 py-2.5 rounded-2xl flex items-center gap-3 shadow-2xl">
+    <span class="text-xl pulse-glow">⚡</span>
+    <div>
+      <div class="text-xs font-black text-emerald-400 uppercase tracking-wider">Supercharger V4 Conectado • 250 kW</div>
+      <div class="text-xs text-zinc-200">Recargando batería • <span id="charging-banner-pct" class="font-bold">0%</span></div>
+    </div>
+  </div>
+
+  <!-- Sentry Mode Proximity Alert Banner -->
+  <div id="sentry-alert-banner" class="hidden fixed top-36 left-1/2 -translate-x-1/2 z-20 bg-red-950/90 border border-red-500 px-4 py-2 rounded-2xl flex items-center gap-2.5 shadow-2xl">
+    <span class="text-lg animate-ping">🚨</span>
+    <div class="text-xs">
+      <div class="font-black text-red-300 uppercase">Sentry Mode • Proximidad Detectada</div>
+      <div id="sentry-alert-detail" class="text-red-100 text-[11px]">Objeto cercano al perímetro del vehículo</div>
+    </div>
+  </div>
+
+  <!-- AI Speech Banner -->
+  <div id="ai-speech-banner" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-20 tesla-glass border-sky-400/50 px-5 py-3 rounded-2xl flex items-center gap-3 shadow-2xl max-w-md">
+    <span class="text-xl">🤖</span>
+    <div>
+      <div class="text-[10px] font-black text-sky-400 uppercase tracking-wider">Tesla / Grok AI</div>
+      <div id="ai-speech-text" class="text-xs text-white font-medium">Escuchando comando...</div>
+    </div>
+  </div>
+
+  <!-- Touch Controls for Mobile / Tablet -->
+  <div id="mobile-controls" class="hidden fixed bottom-4 inset-x-3 sm:inset-x-6 z-20 flex justify-between items-end pointer-events-none">
+    <div class="pointer-events-auto flex gap-2.5">
+      <button id="btn-left" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl tesla-glass active:bg-sky-500/40 flex items-center justify-center text-2xl font-black text-white shadow-xl">◀</button>
+      <button id="btn-right" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl tesla-glass active:bg-sky-500/40 flex items-center justify-center text-2xl font-black text-white shadow-xl">▶</button>
+    </div>
+
+    <div class="pointer-events-auto flex flex-col items-center gap-2">
+      <div class="flex gap-2">
+        <button onclick="playHorn()" class="px-3 py-2 rounded-xl tesla-glass text-xs font-bold">📯</button>
+        <button onclick="toggleDoorsAction()" class="px-3 py-2 rounded-xl tesla-glass text-xs font-bold">🦅 Alas</button>
+      </div>
+    </div>
+
+    <div class="pointer-events-auto flex gap-2.5">
+      <button id="btn-brake" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-red-600/85 active:bg-red-500 border border-red-400/40 flex flex-col items-center justify-center text-xs font-black text-white shadow-xl">
+        <span>FRENO</span>
+        <span class="text-[9px] font-normal opacity-80">REV</span>
+      </button>
+      <button id="btn-gas" class="w-16 h-20 sm:w-20 sm:h-24 rounded-2xl bg-emerald-600/85 active:bg-emerald-500 border border-emerald-400/40 flex flex-col items-center justify-center text-xs font-black text-white shadow-xl">
+        <span>ACEL</span>
+        <span class="text-[9px] font-normal opacity-80">DRIVE</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Floating Multiplayer / Global Chat Box -->
+  <div id="mini-chat-box" class="hidden fixed bottom-4 left-4 z-20 w-72 sm:w-80 tesla-glass rounded-2xl p-3 flex flex-col gap-2 shadow-xl">
+    <div class="flex items-center justify-between text-[11px] text-zinc-400 border-b border-white/10 pb-1">
+      <span class="font-bold text-zinc-200">💬 Chat Global / Sala P2P</span>
+      <span id="chat-room-badge" class="text-sky-400 font-mono truncate max-w-[110px]">Local</span>
+    </div>
+    <div id="chat-messages" class="h-24 overflow-y-auto text-xs space-y-1 pr-1">
+      <div class="text-zinc-400 italic">Chat activo. Conecta un Peer ID para chatear en vivo o subirte a su auto.</div>
+    </div>
+    <form onsubmit="sendChatMessage(event)" class="flex gap-1.5">
+      <input id="chat-input" type="text" placeholder="Escribe un mensaje..." maxlength="140"
+             class="flex-1 bg-black/55 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400" />
+      <button type="submit" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white">Enviar</button>
+    </form>
+  </div>
+
+  <!-- ==================== 3. TESLA OS CENTRAL SCREEN (INFOTAINMENT) ==================== -->
+  <div id="infotainment-modal" class="hidden fixed inset-0 z-30 flex items-center justify-center p-2 sm:p-5 bg-black/65 backdrop-blur-sm">
+    <div class="w-full max-w-6xl h-[91vh] max-h-[740px] bg-[#0e1016] border-2 border-zinc-700/80 rounded-[28px] shadow-2xl flex flex-col overflow-hidden">
+
+      <!-- Tesla OS Top Bar -->
+      <div class="h-11 px-4 sm:px-6 bg-black/75 border-b border-white/10 flex items-center justify-between text-xs text-zinc-300">
+        <div class="flex items-center gap-3 sm:gap-4">
+          <span class="font-black text-white tracking-wider">TESLA OS <span class="text-red-500">v14</span></span>
+          <span id="screen-clock" class="font-semibold">12:00</span>
+          <span class="text-amber-300 font-bold">🪙 <span id="screen-coins">0</span></span>
+          <span id="screen-car-name" class="hidden md:inline text-zinc-400">Model 3</span>
+          <span id="screen-fm-mini" class="hidden sm:inline text-emerald-300 font-mono">📻 88.1 FM</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="screen-temp" class="hidden sm:inline">22°C</span>
+          <span id="screen-batt" class="text-emerald-400 font-black">🔋 100%</span>
+          <button onclick="toggleInfotainment(false)" class="px-3 py-1 rounded-lg bg-white/10 hover:bg-red-600 text-white font-bold transition">
+            ✕ Cerrar
+          </button>
+        </div>
+      </div>
+
+      <!-- Split Body: Left FSD/Sentry/Controls | Right Apps -->
+      <div class="flex-1 flex flex-col md:flex-row overflow-hidden">
+
+        <!-- Left Telemetry & FSD Profile Column -->
+        <div class="w-full md:w-[33%] bg-[#090b10] border-b md:border-b-0 md:border-r border-white/10 p-3.5 sm:p-4 flex flex-col justify-between overflow-y-auto">
+          <div>
+            <!-- Gears P R N D + Speed -->
+            <div class="flex items-center justify-between bg-white/5 rounded-xl p-2 mb-2.5">
+              <span id="os-gear-P" class="px-2 py-0.5 rounded-lg font-black text-xs bg-white text-black">P</span>
+              <span id="os-gear-R" class="px-2 py-0.5 rounded-lg font-black text-xs text-zinc-500">R</span>
+              <span id="os-gear-N" class="px-2 py-0.5 rounded-lg font-black text-xs text-zinc-500">N</span>
+              <span id="os-gear-D" class="px-2 py-0.5 rounded-lg font-black text-xs text-zinc-500">D</span>
+              <div class="text-right">
+                <span id="os-speed" class="text-xl sm:text-2xl font-black text-white">0</span>
+                <span class="text-[9px] text-zinc-400 block">km/h</span>
+              </div>
+            </div>
+
+            <!-- Real FSD Profiles: Chill / Standard / Mad Max -->
+            <div class="mb-2.5">
+              <div class="flex items-center justify-between text-[10px] uppercase tracking-wider text-zinc-400 font-bold mb-1">
+                <span>Perfil FSD (Full Self-Driving)</span>
+                <span id="fsd-status-tag" class="text-sky-400">Listo</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button onclick="setFSDProfile('chill')" id="fsd-btn-chill" class="py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-bold text-cyan-300">🍃 Chill</button>
+                <button onclick="setFSDProfile('standard')" id="fsd-btn-standard" class="py-1.5 rounded-lg bg-sky-600/30 border border-sky-400 text-[11px] font-bold text-white">⚡ Standard</button>
+                <button onclick="setFSDProfile('madmax')" id="fsd-btn-madmax" class="py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-bold text-red-400">🔥 Mad Max</button>
+              </div>
+            </div>
+
+            <!-- Real-Time FSD Radar Canvas -->
+            <div class="relative rounded-2xl overflow-hidden border border-white/10 bg-gradient-to-b from-slate-900 to-zinc-950 h-36 sm:h-40">
+              <canvas id="fsd-radar-canvas" class="w-full h-full block"></canvas>
+              <div class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 text-[10px] text-sky-400 font-bold">
+                FSD Radar & Obstáculos
+              </div>
+              <div id="fsd-radar-info" class="absolute bottom-2 inset-x-2 px-2 py-0.5 rounded bg-black/70 text-[10px] text-zinc-300 flex justify-between">
+                <span>Carril: Centrado</span>
+                <span id="fsd-nearest-dist">Radar: -- m</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Cabin Controls -->
+          <div class="grid grid-cols-2 gap-2 mt-3">
+            <button onclick="toggleAutopilot()" id="os-ap-btn" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold flex items-center justify-center gap-1.5">
+              <span>🛞</span> <span>Autopilot</span>
+            </button>
+            <button onclick="toggleHeadlights()" id="os-lights-btn" class="p-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold flex items-center justify-center gap-1.5">
+              <span>💡</span> <span>Faros: ON</span>
+            </button>
+            <button onclick="toggleDoorsAction()" class="p-2 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/30 text-purple-200 text-xs font-bold flex items-center justify-center gap-1.5">
+              <span>🦅</span> <span>Alas / Puertas</span>
+            </button>
+            <button onclick="playHorn()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold flex items-center justify-center gap-1.5">
+              <span>📯</span> <span>Claxon</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Interactive Apps Area -->
+        <div class="flex-1 bg-[#12151e] p-4 sm:p-5 overflow-y-auto flex flex-col">
+
+          <!-- TAB 1: NAVIGATION & 6 BIOMES -->
+          <div id="tab-nav" class="screen-tab space-y-3.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base sm:text-lg font-black text-white">🗺️ Mapa Global (6 Biomas Conectados)</h3>
+              <span class="text-xs text-zinc-400">Haz clic para viajar</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              <div onclick="teleportTo('city'); toggleInfotainment(false);" class="cursor-pointer p-3.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition">
+                <div class="text-xl mb-1">🏙️</div>
+                <div class="font-bold text-sm text-white">Ciudad Neon</div>
+                <div class="text-[11px] text-zinc-400 mt-0.5">Rascacielos iluminados, tráfico IA y peatones.</div>
+              </div>
+              <div onclick="teleportTo('supercharger'); toggleInfotainment(false);" class="cursor-pointer p-3.5 rounded-2xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 transition">
+                <div class="text-xl mb-1">⚡</div>
+                <div class="font-bold text-sm text-red-300">Supercharger V4</div>
+                <div class="text-[11px] text-zinc-400 mt-0.5">Carga ultrarrápida a 250 kW con cajones activos.</div>
+              </div>
+              <div onclick="teleportTo('beach'); toggleInfotainment(false);" class="cursor-pointer p-3.5 rounded-2xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 transition">
+                <div class="text-xl mb-1">🏖️</div>
+                <div class="font-bold text-sm text-cyan-300">Autopista y Playa</div>
+                <div class="text-[11px] text-zinc-400 mt-0.5">Carretera costera con palmeras, arena y mar.</div>
+              </div>
+              <div onclick="teleportTo('desert'); toggleInfotainment(false);" class="cursor-pointer p-3.5 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition">
+                <div class="text-xl mb-1">🏜️</div>
+                <div class="font-bold text-sm text-amber-300">Desierto de Mojave</div>
+                <div class="text-[11px] text-zinc-400 mt-0.5">Dunas gigantes, cañones y cactus off-road.</div>
+              </div>
+              <div onclick="teleportTo('camper'); toggleInfotainment(false);" class="cursor-pointer p-3.5 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 transition">
+                <div class="text-xl mb-1">⛺</div>
+                <div class="font-bold text-sm text-emerald-300">Bosque y Zona Camper</div>
+                <div class="text-[11px] text-zinc-400 mt-0.5">Campamento bajo las estrellas con fogata.</div>
+              </div>
+              <div onclick="teleportTo('gigafactory'); toggleInfotainment(false);" class="cursor-pointer p-3.5 rounded-2xl bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 transition">
+                <div class="text-xl mb-1">🏭</div>
+                <div class="font-bold text-sm text-purple-300">Gigafactory & Pista</div>
+                <div class="text-[11px] text-zinc-400 mt-0.5">Circuito de pruebas y rampas de salto.</div>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-black/45 border border-white/10">
+              <div class="flex justify-between text-xs font-bold mb-1.5">
+                <span class="text-zinc-300">Energía y Autonomía Restante</span>
+                <span id="nav-energy-detail" class="text-emerald-400">100% • 540 km</span>
+              </div>
+              <div class="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
+                <div id="nav-energy-bar" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400" style="width: 100%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: FM RADIO (15 STATIONS: 88.1 - 108.5 FM) -->
+          <div id="tab-radio" class="screen-tab hidden flex-1 flex flex-col space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base sm:text-lg font-black text-emerald-300">📻 Radio FM Digital (15 Emisoras)</h3>
+                <p class="text-xs text-zinc-400">Sintonizador de 88.1 a 108.5 FM con síntesis Web Audio por género.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="fm-power-btn" onclick="toggleFMRadio()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-black text-white">
+                  ▶ Encender FM
+                </button>
+              </div>
+            </div>
+
+            <!-- Tuner Display -->
+            <div class="p-3.5 rounded-2xl bg-black/60 border border-emerald-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span id="fm-freq-display" class="text-2xl font-black font-mono text-emerald-400">88.1 FM</span>
+                  <span id="fm-station-name" class="text-sm font-bold text-white">Phonk Drift FM</span>
+                  <span id="fm-station-genre" class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] text-zinc-300">Drift / Bass</span>
+                </div>
+                <p id="fm-station-desc" class="text-[11px] text-zinc-400 mt-0.5">Beats graves y ritmo acelerado para derrapes y autopista.</p>
+              </div>
+
+              <div class="flex items-center gap-2 w-full sm:w-auto">
+                <button onclick="prevFMStation()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">⏮</button>
+                <input id="fm-dial-slider" type="range" min="0" max="14" value="0" oninput="tuneFMByIndex(parseInt(this.value, 10))" class="flex-1 sm:w-36 accent-emerald-400" />
+                <button onclick="nextFMStation()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">⏭</button>
+              </div>
+            </div>
+
+            <!-- 15 FM Stations Grid -->
+            <div id="fm-stations-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 overflow-y-auto pr-1">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- TAB 3: GROK / TESLA AI + MULTI-PROVIDER API CONFIG -->
+          <div id="tab-grok" class="screen-tab hidden flex-1 flex flex-col space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base sm:text-lg font-black text-sky-300">🤖 Grok / Tesla Assistant AI</h3>
+                <p class="text-xs text-zinc-400">Comandos locales instantáneos + conexión real a ChatGPT, Gemini, Groq, DeepSeek u OpenRouter.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="toggleAIConfigPanel()" class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-bold flex items-center gap-1.5">
+                  <span>🔑</span> <span>API & Config IA</span>
+                </button>
+                <button onclick="triggerVoiceAI()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white flex items-center gap-1.5">
+                  <span>🎙️</span> <span>Hablar (V)</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Collapsible AI API & Behavior Config Panel -->
+            <div id="ai-config-panel" class="hidden p-3.5 rounded-2xl bg-black/75 border border-sky-400/30 space-y-2.5 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-black text-sky-300 uppercase tracking-wider">⚙️ Configuración de Proveedor LLM y Permisos</span>
+                <span id="ai-provider-badge" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">Modo Local + Acciones</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[10px] text-zinc-400 mb-1">Proveedor IA</label>
+                  <select id="ai-provider-select" onchange="onAIProviderChange()" class="w-full bg-zinc-900 border border-white/15 rounded-xl px-2.5 py-1.5 text-white text-xs">
+                    <option value="local">⚡ Local / Comandos (Sin Key)</option>
+                    <option value="openai">🟢 ChatGPT (OpenAI)</option>
+                    <option value="gemini">🔵 Google Gemini</option>
+                    <option value="groq">🟣 Groq (Llama / Mixtral)</option>
+                    <option value="deepseek">🐋 DeepSeek</option>
+                    <option value="openrouter">🌐 OpenRouter</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block text-[10px] text-zinc-400 mb-1">Modelo</label>
+                  <input id="ai-model-input" type="text" placeholder="gpt-4o-mini / gemini-2.0-flash"
+                         class="w-full bg-zinc-900 border border-white/15 rounded-xl px-2.5 py-1.5 text-white text-xs" />
+                </div>
+
+                <div>
+                  <label class="block text-[10px] text-zinc-400 mb-1">API Key (guardada en localStorage)</label>
+                  <input id="ai-apikey-input" type="password" placeholder="sk-... / AIza..."
+                         class="w-full bg-zinc-900 border border-white/15 rounded-xl px-2.5 py-1.5 text-white text-xs" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[10px] text-zinc-400 mb-1">System Prompt (Personalidad y comportamiento de la IA)</label>
+                <textarea id="ai-system-prompt" rows="2"
+                          class="w-full bg-zinc-900 border border-white/15 rounded-xl px-2.5 py-1.5 text-white text-xs"></textarea>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <label class="flex items-center gap-2 text-[11px] text-zinc-200 cursor-pointer">
+                  <input id="ai-allow-actions" type="checkbox" checked class="accent-sky-500" />
+                  <span>Permitir que la IA ejecute acciones del auto (FSD, Sentry, Radio FM, Viajes, Luces)</span>
+                </label>
+                <button onclick="saveAIConfig()" class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs">
+                  Guardar Config IA
+                </button>
+              </div>
+            </div>
+
+            <!-- Chat History -->
+            <div id="grok-chat-history" class="flex-1 min-h-[165px] bg-black/50 border border-white/10 rounded-2xl p-3.5 overflow-y-auto space-y-2.5 text-xs">
+              <div class="p-2.5 rounded-xl bg-sky-500/15 border border-sky-400/20 text-sky-200">
+                <b>Grok / Tesla AI:</b> ¡Listo en v3.0! Prueba comandos como <i>"FSD mad max"</i>, <i>"Sintoniza 91.5 FM"</i>, <i>"Activa sentry"</i>, <i>"Llévame a gigafactory"</i>, <i>"Súbeme al auto"</i> o configura tu API key de ChatGPT, Gemini, Groq o DeepSeek.
+              </div>
+            </div>
+
+            <!-- Quick Command Chips -->
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+              <button onclick="processAICommand('FSD mad max')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-red-300">🔥 FSD Mad Max</button>
+              <button onclick="processAICommand('FSD chill')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-cyan-300">🍃 FSD Chill</button>
+              <button onclick="processAICommand('Sintoniza synthwave 80s')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-emerald-300">📻 FM Synthwave</button>
+              <button onclick="processAICommand('Activa sentry mode')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-amber-300">👁️ Sentry ON</button>
+              <button onclick="processAICommand('Llévame a gigafactory')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-purple-300">🏭 Gigafactory</button>
+              <button onclick="processAICommand('Inicia light show')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-fuchsia-300">🪩 Light Show</button>
+            </div>
+
+            <form onsubmit="handleGrokTextSubmit(event)" class="flex gap-2">
+              <input id="grok-text-input" type="text" placeholder="Escribe una orden o pregunta a Grok / LLM..."
+                     class="flex-1 bg-black/60 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400" />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white">Enviar</button>
+            </form>
+          </div>
+
+          <!-- TAB 4: YOUTUBE NO-COOKIE (+10 COINS/MIN) -->
+          <div id="tab-youtube" class="screen-tab hidden flex-1 flex flex-col space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-black text-white flex items-center gap-2">
+                  <span class="text-red-500">▶</span> YouTube Theater (No-Cookie)
+                </h3>
+                <p class="text-[11px] text-zinc-400">Gana <b class="text-amber-300">+10 Coins</b> por cada minuto viendo videos aquí.</p>
+              </div>
+              <div class="bg-amber-500/15 border border-amber-400/30 rounded-xl px-3 py-1.5 flex items-center gap-2">
+                <span class="text-xs font-bold text-amber-300">⏱️ <span id="yt-watch-seconds">0</span>/60s</span>
+                <div class="w-16 h-2 bg-black/50 rounded-full overflow-hidden">
+                  <div id="yt-watch-bar" class="h-full bg-amber-400 transition-all" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              <input id="yt-url-input" type="text" placeholder="Pega enlace o ID de YouTube..."
+                     class="flex-1 min-w-[160px] bg-black/55 border border-white/15 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-red-500" />
+              <button onclick="loadCustomYouTube()" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-bold text-white">Cargar</button>
+              <button onclick="setYouTubeVideo('jfKfPfyJRdk')" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px]">🎧 Lofi</button>
+              <button onclick="setYouTubeVideo('L_LUpnjgPso')" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px]">🔥 Chimenea</button>
+            </div>
+
+            <div class="flex-1 min-h-[220px] rounded-2xl overflow-hidden bg-black border border-white/10">
+              <iframe id="youtube-nocookie-iframe"
+                      class="w-full h-full"
+                      src="https://www.youtube-nocookie.com/embed/jfKfPfyJRdk?enablejsapi=1&rel=0"
+                      title="YouTube No-Cookie Player"
+                      frameborder="0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowfullscreen></iframe>
+            </div>
+          </div>
+
+          <!-- TAB 5: ARCADE & APP STORE (4 PLAYABLE MINI-GAMES) -->
+          <div id="tab-arcade" class="screen-tab hidden flex-1 flex flex-col space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base sm:text-lg font-black text-white">🕹️ Tesla Arcade (4 Minijuegos)</h3>
+                <p class="text-xs text-zinc-400">CyberFlappy • Neon Snake EV • SpaceX Falcon Lander • Neon Dodger EV</p>
+              </div>
+              <div id="arcade-back-btn" class="hidden">
+                <button onclick="closeMiniGame()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white">← Volver</button>
+              </div>
+            </div>
+
+            <div id="app-store-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <!-- Populated by JS -->
+            </div>
+
+            <div id="minigame-container" class="hidden flex-1 flex flex-col items-center justify-center bg-black/65 rounded-2xl border border-white/10 p-3">
+              <div class="flex items-center justify-between w-full mb-2 px-2">
+                <span id="minigame-title" class="text-sm font-black text-sky-300">Juego</span>
+                <span id="minigame-score" class="text-xs font-bold text-amber-300">Puntos: 0</span>
+              </div>
+              <canvas id="minigame-canvas" width="480" height="240" class="rounded-xl bg-zinc-950 border border-white/15 max-w-full"></canvas>
+              <p id="minigame-hint" class="text-[11px] text-zinc-400 mt-2">Controles del juego</p>
+            </div>
+          </div>
+
+          <!-- TAB 6: TOYBOX -->
+          <div id="tab-toybox" class="screen-tab hidden flex-1 flex flex-col space-y-3">
+            <h3 class="text-base sm:text-lg font-black text-fuchsia-300">🎁 Tesla Toybox (Caja de Juguetes)</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button onclick="toggleLightShow()" id="btn-lightshow" class="p-3.5 rounded-2xl bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-400/35 text-left transition">
+                <div class="text-xl">🪩</div>
+                <div class="font-bold text-sm text-white mt-1">Tesla Light Show</div>
+                <div class="text-[11px] text-zinc-300">Sincroniza faros LED, alas de halcón y música.</div>
+              </button>
+
+              <button onclick="toggleSantaMode()" id="btn-santamode" class="p-3.5 rounded-2xl bg-red-500/15 hover:bg-red-500/25 border border-red-400/35 text-left transition">
+                <div class="text-xl">🎅</div>
+                <div class="font-bold text-sm text-white mt-1">Modo Santa Claus</div>
+                <div class="text-[11px] text-zinc-300">Activa tormenta de nieve 3D alrededor de tu vehículo.</div>
+              </button>
+
+              <button onclick="triggerEmissionsPrank()" class="p-3.5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-left transition">
+                <div class="text-xl">💨</div>
+                <div class="font-bold text-sm text-white mt-1">Emissions Testing Mode</div>
+                <div class="text-[11px] text-zinc-300">Clásico sonido de broma en los altavoces del auto.</div>
+              </button>
+
+              <button onclick="openSketchpad()" class="p-3.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-left transition">
+                <div class="text-xl">🎨</div>
+                <div class="font-bold text-sm text-white mt-1">Sketchpad (Pizarra)</div>
+                <div class="text-[11px] text-zinc-300">Dibuja directamente sobre la pantalla táctil del Tesla.</div>
+              </button>
+            </div>
+
+            <div id="sketchpad-box" class="hidden flex-1 flex flex-col bg-black/60 rounded-2xl p-2.5 border border-white/10">
+              <div class="flex justify-between items-center mb-1.5">
+                <span class="text-xs font-bold text-amber-300">🎨 Dibuja con el dedo o ratón</span>
+                <button onclick="clearSketchpad()" class="px-2.5 py-1 rounded-lg bg-white/10 text-[11px] font-bold">Limpiar</button>
+              </div>
+              <canvas id="sketchpad-canvas" width="480" height="150" class="w-full h-36 bg-zinc-900 rounded-xl cursor-crosshair"></canvas>
+            </div>
+          </div>
+
+          <!-- TAB 7: CAMPER MODE -->
+          <div id="tab-camper" class="screen-tab hidden flex-1 flex flex-col justify-between space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base sm:text-lg font-black text-orange-300">⛺ Modo Camper & Fogata</h3>
+                <p class="text-xs text-zinc-400">Climatización activa • Fogata 4K • Descanso en ruta</p>
+              </div>
+              <button onclick="switchScreenTab('radio')" class="px-3 py-1.5 rounded-xl bg-emerald-600/30 border border-emerald-400/40 text-emerald-200 text-xs font-bold">
+                📻 Abrir Radio FM
+              </button>
+            </div>
+
+            <div class="relative flex-1 min-h-[210px] rounded-2xl overflow-hidden border border-orange-500/30 bg-gradient-to-t from-orange-950/70 via-zinc-950 to-indigo-950/50">
+              <canvas id="campfire-canvas" class="w-full h-full block"></canvas>
+              <div class="absolute bottom-3 inset-x-3 flex flex-wrap justify-between items-center gap-2 text-[11px] text-orange-200 bg-black/60 backdrop-blur-md px-3.5 py-2 rounded-xl">
+                <span>🌡️ Cabina: 21.5°C</span>
+                <span>🔋 Consumo Camper: 1%/h</span>
+                <span>✨ Modo Descanso Activo</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 8: SENTRY MODE & REAR CAMERA -->
+          <div id="tab-camera" class="screen-tab hidden flex-1 flex flex-col space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base sm:text-lg font-black text-red-400">👁️ Sentry Mode & Registro de Eventos</h3>
+                <p class="text-xs text-zinc-400">Vigilancia 360° de tráfico IA y peatones cercanos con registro de alertas.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="toggleSentryMode()" class="px-3 py-1 rounded-xl bg-red-600/30 border border-red-400/40 text-red-200 text-xs font-bold">
+                  Sentry: <span id="sentry-tab-state">ON</span>
+                </button>
+                <button onclick="clearSentryEvents()" class="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold">Limpiar</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 flex-1">
+              <div class="lg:col-span-2 rounded-2xl bg-black/75 border border-white/15 p-3 flex flex-col justify-between">
+                <canvas id="rear-cam-canvas" width="440" height="175" class="w-full h-40 rounded-xl bg-zinc-950 border border-white/10"></canvas>
+                <div class="flex justify-between text-[11px] text-zinc-400 mt-1.5">
+                  <span id="sentry-perimeter-status">Perímetro 360°: Seguro</span>
+                  <span>Eventos grabados: <b id="sentry-event-count" class="text-red-300">0</b></span>
+                </div>
+              </div>
+
+              <div class="rounded-2xl bg-black/60 border border-white/10 p-3 flex flex-col">
+                <div class="text-xs font-bold text-zinc-200 border-b border-white/10 pb-1.5 mb-2">🚨 Eventos Sentry</div>
+                <div id="sentry-events-log" class="flex-1 overflow-y-auto space-y-1.5 text-[11px] text-zinc-300">
+                  <div class="text-zinc-500 italic">Sin alertas aún. Acércate a un auto IA o peatón.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 9: PHONE / BETA WEBRTC VOICE CALLS -->
+          <div id="tab-phone" class="screen-tab hidden flex-1 flex flex-col justify-between p-4 bg-black/40 rounded-2xl border border-white/10">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-black uppercase">
+                  🧪 Beta WebRTC Voice
+                </span>
+                <h3 class="text-base sm:text-lg font-black text-white mt-1">📞 Llamadas de Voz P2P en Cabina</h3>
+              </div>
+              <div id="call-status-badge" class="px-3 py-1 rounded-full bg-white/10 text-xs font-bold text-zinc-300">
+                Estado: Listo
+              </div>
+            </div>
+
+            <div class="my-4 p-4 rounded-2xl bg-zinc-950/90 border border-white/10 space-y-3">
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input id="call-target-peer" type="text" placeholder="Peer ID del conductor (ej. EV-9X2K1)..."
+                       class="flex-1 bg-black/60 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400" />
+                <button onclick="startBetaVoiceCall()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-black text-white">
+                  📞 Llamar
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <button id="mute-call-btn" onclick="toggleMuteVoiceCall()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white">
+                  🎤 Micrófono: Activo
+                </button>
+                <button onclick="hangupVoiceCall()" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-bold text-white">
+                  📵 Colgar
+                </button>
+                <span class="text-[11px] text-zinc-400 ml-auto">Usa conexión PeerJS activa • Requiere permiso de micrófono</span>
+              </div>
+            </div>
+
+            <audio id="remote-call-audio" autoplay playsinline class="hidden"></audio>
+
+            <div class="text-[11px] text-zinc-400">
+              Tip: Conéctate primero en el modal <b>🌐 P2P</b> o escribe el código de sala del otro jugador y pulsa <b>Llamar</b>.
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Tesla OS Bottom Dock -->
+      <div class="h-14 px-2 sm:px-4 bg-black/85 border-t border-white/10 flex items-center justify-around sm:justify-center gap-1 sm:gap-2 overflow-x-auto">
+        <button onclick="switchScreenTab('nav')" class="px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs font-bold flex items-center gap-1 text-white shrink-0">
+          <span>🗺️</span><span class="hidden lg:inline">Mapa</span>
+        </button>
+        <button onclick="switchScreenTab('radio')" class="px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs font-bold flex items-center gap-1 text-emerald-400 shrink-0">
+          <span>📻</span><span class="hidden lg:inline">Radio FM</span>
+        </button>
+        <button onclick="switchScreenTab('grok')" class="px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs font-bold flex items-center gap-1 text-sky-400 shrink-0">
+          <span>🤖</span><span class="hidden lg:inline">Grok AI</span>
+        </button>
+        <button onclick="switchScreenTab('youtube')" class="px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs font-bold flex items-center gap-1 text-red-400 shrink-0">
+          <span>▶</span><span class="hidden lg:inline">YouTube</span>
+        </button>
+        <button onclick="switchScreenTab('arcade')" class="px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs font-bold flex items-center gap-1 text-amber-400 shrink-0">
+          <span>🕹️</span><span class="hidden lg:inline">Arcade</span>
+        </button>
+        <button onclick="switchScreenTab('toybox')" class="px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs font-bold flex items-center gap-1 text-fuchsia-400 shrink-0">
+          <span>🎁</span><span class="hidden lg:inline">Toybox</span>
+        </button>
+        <button onclick="switchScreenTab('camper')" class="px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs font-bold flex items-center gap-1 text-orange-400 shrink-0">
+          <span>⛺</span><span class="hidden lg:inline">Camper</span>
+        </button>
+        <button onclick="switchScreenTab('camera')" class="px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs font-bold flex items-center gap-1 text-rose-400 shrink-0">
+          <span>👁️</span><span class="hidden lg:inline">Sentry</span>
+        </button>
+        <button onclick="switchScreenTab('phone')" class="px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs font-bold flex items-center gap-1 text-teal-300 shrink-0">
+          <span>📞</span><span class="hidden lg:inline">Llamadas</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 4. P2P MULTIPLAYER MODAL (3 GLOBAL SERVERS + RIDE-ALONG) ==================== -->
+  <div id="multiplayer-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="w-full max-w-xl tesla-panel rounded-3xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div>
+          <h3 class="text-lg font-black text-white">🌐 Multijugador P2P v3 (3 Servidores Globales)</h3>
+          <p class="text-xs text-zinc-400">WebRTC Serverless • Chat libre • Subirse al auto de otros jugadores</p>
+        </div>
+        <button onclick="toggleMultiplayerModal(false)" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
+      </div>
+
+      <!-- 3 Global Signaling Servers Selector -->
+      <div class="p-3.5 rounded-2xl bg-black/45 border border-white/10 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-zinc-300">🛰️ Servidor / Nodo Global P2P:</span>
+          <span id="p2p-status-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Conectando...</span>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <select id="p2p-server-select" onchange="switchP2PServer(this.value)"
+                  class="flex-1 bg-zinc-900 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400">
+            <option value="global-1">🌍 Servidor Global 1 — PeerJS Cloud (0.peerjs.com)</option>
+            <option value="global-2">🌎 Servidor Global 2 — América / US Edge</option>
+            <option value="global-3">🌏 Servidor Global 3 — Europa / Asia Edge</option>
+          </select>
+          <button onclick="reconnectPeerWithCurrentServer()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white">Reconectar</button>
+        </div>
+      </div>
+
+      <!-- Own Peer ID + Visibility -->
+      <div class="p-4 rounded-2xl bg-black/45 border border-white/10 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-zinc-400">Tu Código de Sala:</span>
+          <span id="p2p-active-server-label" class="text-[10px] font-mono text-sky-400">Servidor Global 1</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="my-peer-id" type="text" readonly value="Generando..."
+                 class="flex-1 bg-zinc-900 border border-white/15 rounded-xl px-3 py-2 text-sm font-mono font-bold text-sky-300" />
+          <button onclick="copyPeerId()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white">Copiar</button>
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <span class="text-xs text-zinc-300">Tipo de Sala:</span>
+          <div class="flex bg-zinc-900 p-1 rounded-xl border border-white/10 text-xs">
+            <button id="vis-private-btn" onclick="setRoomVisibility('private')" class="px-3 py-1 rounded-lg bg-white/15 text-white font-semibold">🔒 Privada</button>
+            <button id="vis-public-btn" onclick="setRoomVisibility('public')" class="px-3 py-1 rounded-lg text-zinc-400 font-semibold">🌍 Pública</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Join Remote Peer -->
+      <div class="space-y-1.5">
+        <label class="text-xs font-bold text-zinc-300">Unirse a otro conductor por código:</label>
+        <div class="flex gap-2">
+          <input id="join-peer-id" type="text" placeholder="Ej: EV-84A2B"
+                 class="flex-1 bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400" />
+          <button onclick="connectToPeer()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">Conectar</button>
+        </div>
+      </div>
+
+      <!-- Connected Players & Ride-Along ("Entrar al Carro") -->
+      <div class="space-y-2">
+        <div class="text-xs font-bold text-zinc-300 flex items-center justify-between">
+          <span>🚗 Jugadores Conectados (Subirse al Carro / Llamar)</span>
+          <span id="modal-peer-count" class="text-white">1</span>
+        </div>
+        <div id="connected-peers-list" class="space-y-2 max-h-36 overflow-y-auto text-xs">
+          <div class="p-2.5 rounded-xl bg-white/5 text-zinc-400 italic">
+            No hay otros jugadores conectados aún. Comparte tu código o únete a uno.
+          </div>
+        </div>
+      </div>
+
+      <div class="text-xs text-zinc-400 flex justify-end border-t border-white/10 pt-3">
+        <button onclick="toggleMultiplayerModal(false)" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. SETTINGS MODAL ==================== -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md tesla-panel rounded-3xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <h3 class="text-lg font-black text-white">⚙️ Ajustes Gráficos y Controles</h3>
+        <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="text-xs font-bold text-zinc-300">Calidad Gráfica (Sombras / Niebla / Resolución)</label>
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="setGraphicsQuality('low')" id="gfx-low" class="py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">Bajo</button>
+          <button onclick="setGraphicsQuality('medium')" id="gfx-medium" class="py-2 rounded-xl bg-red-600 border border-red-400 text-xs font-bold">Medio</button>
+          <button onclick="setGraphicsQuality('high')" id="gfx-high" class="py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">Alto</button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10">
+        <div>
+          <div class="text-xs font-bold text-white">📱 Controles Táctiles en Pantalla</div>
+          <div class="text-[10px] text-zinc-400">Activa pedales y flechas táctiles en cualquier pantalla</div>
+        </div>
+        <button id="toggle-touch-btn" onclick="toggleMobileControlsManual()" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-xs font-bold text-white">Auto</button>
+      </div>
+
+      <div class="space-y-1">
+        <div class="flex justify-between text-xs">
+          <span class="text-zinc-300 font-bold">Velocidad Crucero FSD Standard</span>
+          <span id="ap-speed-val" class="text-sky-400 font-black">80 km/h</span>
+        </div>
+        <input id="ap-speed-slider" type="range" min="40" max="150" value="80" oninput="updateApSpeed(this.value)" class="w-full accent-sky-500" />
+      </div>
+
+      <div class="space-y-1">
+        <div class="flex justify-between text-xs">
+          <span class="text-zinc-300 font-bold">Volumen Motor, FM y Voz</span>
+          <span id="vol-val" class="text-emerald-400 font-black">60%</span>
+        </div>
+        <input id="vol-slider" type="range" min="0" max="100" value="60" oninput="updateVolume(this.value)" class="w-full accent-emerald-500" />
+      </div>
+
+      <div class="pt-2 flex gap-2">
+        <button onclick="resetCarPosition(); closeSettingsModal();" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white">
+          🔄 Enderezar Auto
+        </button>
+        <button onclick="closeSettingsModal()" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-bold text-white">
+          Listo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 6. README.MD MODAL (COPY & DOWNLOAD .MD) ==================== -->
+  <div id="readme-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="w-full max-w-3xl tesla-panel rounded-3xl p-6 shadow-2xl space-y-4 max-h-[88vh] flex flex-col">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+        <div>
+          <h3 class="text-lg font-black text-sky-300">📄 README.md — Repositorio Público v3.0</h3>
+          <p class="text-xs text-zinc-400">Listo para copiar o descargar directamente como <code>README.md</code> en GitHub / Vercel.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="copyReadmeMarkdown()" class="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white">Copiar .md</button>
+          <button onclick="downloadReadmeMarkdown()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">Descargar README.md</button>
+          <button onclick="closeReadmeModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
+        </div>
+      </div>
+
+      <pre id="readme-content-pre" class="flex-1 overflow-y-auto p-4 rounded-2xl bg-black/75 border border-white/10 text-xs text-zinc-200 whitespace-pre-wrap font-mono leading-relaxed"></pre>
+    </div>
+  </div>
+
+  <!-- ==================== 7. UPDATES LOG MODAL (v1.0 -> v2.0 -> v3.0) ==================== -->
+  <div id="updates-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="w-full max-w-2xl tesla-panel rounded-3xl p-6 shadow-2xl space-y-4 max-h-[88vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div>
+          <h3 class="text-lg font-black text-fuchsia-300">📋 Log de Updates — Historial de Versiones</h3>
+          <p class="text-xs text-zinc-400">Registro completo de lanzamiento desde v1.0 hasta v3.0 Final Launch.</p>
+        </div>
+        <button onclick="closeUpdatesModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto space-y-3 pr-1 text-xs">
+        <div class="p-4 rounded-2xl bg-red-500/10 border border-red-500/35 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-black text-sm text-red-300">🚀 v3.0 — Final Launch (Fusión v1 + v2 + v3)</span>
+            <span class="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-black">ACTUAL</span>
+          </div>
+          <ul class="list-disc list-inside text-zinc-200 space-y-1">
+            <li>Favicon SVG rojo con rayo EV integrado y modales de <b>README.md</b> (copiar/descargar) y <b>Log de Updates</b>.</li>
+            <li><b>Radio FM con 15 emisoras</b> (88.1 a 108.5 FM) y síntesis de audio diferenciada.</li>
+            <li><b>FSD Real</b> con perfiles <i>Chill</i>, <i>Standard</i> y <i>Mad Max</i> + radar de obstáculos.</li>
+            <li><b>Sentry Mode Real</b> con detección de proximidad 360° y registro de eventos.</li>
+            <li><b>Grok / Tesla AI</b> con configuración de API keys (ChatGPT, Gemini, Groq, DeepSeek, OpenRouter), system prompt y comandos expandidos.</li>
+            <li><b>4 Minijuegos</b> en Arcade (incluyendo <i>Neon Dodger EV</i>) + <b>3 servidores P2P</b>, modo <b>Subirse al Carro</b> y <b>Beta de Llamadas de Voz WebRTC</b>.</li>
+          </ul>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1.5">
+          <div class="font-black text-sm text-sky-300">⚡ v2.0 — Mega Update</div>
+          <ul class="list-disc list-inside text-zinc-300 space-y-1">
+            <li>Garaje ampliado a 8 vehículos (incluyendo Cybercab sin volante, Model X con alas de halcón, Semi y Roadster).</li>
+            <li>6 biomas conectados con Ciudad Neon, Playa, Desierto, Zona Camper, Supercharger V4 y Gigafactory con rampas.</li>
+            <li>Asistente de voz Grok AI, soporte WebXR VR, Gamepad y Toybox (Light Show, Modo Santa, Sketchpad).</li>
+          </ul>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1.5">
+          <div class="font-black text-sm text-emerald-300">🚘 v1.0 — Base Simulator</div>
+          <ul class="list-disc list-inside text-zinc-300 space-y-1">
+            <li>Motor 3D Three.js con conducción interior/exterior, tráfico IA y peatones.</li>
+            <li>Pantalla central Tesla OS con YouTube No-Cookie (+10 coins/min), +5 coins/min activos, Camper y P2P básico.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-notification" class="hidden fixed bottom-24 right-4 z-50 tesla-glass border-amber-400/50 px-4 py-3 rounded-2xl shadow-2xl text-xs font-bold text-amber-300 flex items-center gap-2">
+    <span>✨</span>
+    <span id="toast-text">Notificación</span>
+  </div>
+
+  <!-- ==================== CORE JAVASCRIPT APPLICATION ==================== -->
+  <script>
+    // =========================================================================
+    // 1. README.MD GENERATOR (IDENTICAL FOR PUBLIC REPO EXPORT)
+    // =========================================================================
+    const PUBLIC_README_MD = `# EV Drive Simulator 3D v3.0 — Final Launch
+
+> **Aviso Legal:** Proyecto independiente creado por fans con fines educativos y de entretenimiento. **No está afiliado, patrocinado ni respaldado oficialmente por Tesla, Inc.**
+
+## Características Principales (v3.0 Final Launch)
+- **8 Vehículos Únicos:** Model 3 Highland, Model Y Juniper, Cybercab Robotaxi (sin volante), Cybertruck Cyberbeast, Model X Plaid (alas de halcón), Model S Plaid (Yoke), Tesla Semi Truck y Roadster SpaceX.
+- **6 Biomas 3D Conectados:** Ciudad Neon, Supercharger V4 (250 kW), Autopista y Playa, Desierto de Mojave, Bosque y Zona Camper, y Gigafactory & Pista con rampa de salto.
+- **Radio FM (15 Emisoras):** Dial de \`88.1 FM\` a \`108.5 FM\` (*Phonk Drift*, *Synthwave 80s*, *Lo-Fi Chill*, *Cyberpunk Bass*, *House Nocturno*, *Rock/Metal*, *Retro Arcade*, *Jazz Café*, *Urbano/Trap*, *Ambient Espacial*, *Tropical/Latina*, *Techno Gigafactory*, *Acoustic Camper*, *Traffic/Info EV* y *Night Drive*).
+- **FSD Real (Full Self-Driving):** Perfiles **Chill**, **Standard** y **Mad Max** con adaptación de velocidad, detección de tráfico y radar en vivo.
+- **Sentry Mode Real:** Vigilancia 360° de vehículos IA y peatones cercanos con alerta sonora/visual y registro de eventos.
+- **Grok / Tesla AI + Multi-LLM Config:** Comandos por voz (\`V\`) o texto y soporte configurable en \`localStorage\` para **ChatGPT (OpenAI)**, **Gemini**, **Groq**, **DeepSeek**, **OpenRouter** o **Modo Local**.
+- **Tesla Arcade (4 Minijuegos):** *CyberFlappy*, *Neon Snake EV*, *SpaceX Falcon Lander* y *Neon Dodger EV*.
+- **Multijugador P2P (3 Servidores Globales):** Selector de 3 nodos PeerJS, chat en vivo, modo **Subirse al Carro** (pasajero) y **Beta de Llamadas de Voz WebRTC**.
+- **Economía en localStorage:** \`+5 Coins/min\` activo en la web y \`+10 Coins/min\` viendo YouTube en la pantalla del vehículo.
+`;
+
+    function openReadmeModal() {
+      document.getElementById('readme-content-pre').textContent = PUBLIC_README_MD;
+      document.getElementById('readme-modal').classList.remove('hidden');
+    }
+    function closeReadmeModal() { document.getElementById('readme-modal').classList.add('hidden'); }
+    function copyReadmeMarkdown() {
+      const ta = document.createElement('textarea');
+      ta.value = PUBLIC_README_MD;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('README.md copiado al portapapeles');
+    }
+    function downloadReadmeMarkdown() {
+      const blob = new Blob([PUBLIC_README_MD], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'README.md';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Descargando README.md...');
+    }
+    function openUpdatesModal() { document.getElementById('updates-modal').classList.remove('hidden'); }
+    function closeUpdatesModal() { document.getElementById('updates-modal').classList.add('hidden'); }
+
+    // =========================================================================
+    // 2. VEHICLES, ARCADE APPS & PERSISTENT SAVE DATA
+    // =========================================================================
+    const VEHICLES = [
+      { id: 'model3', name: 'Model 3 Highland', price: 0, topSpeed: 201, accel: 35, range: 540, color: 0xef4444, type: 'sedan', desc: 'Sedán eléctrico ágil con interior minimalista.' },
+      { id: 'modely', name: 'Model Y Juniper', price: 120, topSpeed: 217, accel: 37, range: 530, color: 0xf8fafc, type: 'suv', desc: 'SUV familiar ideal para viajes y Modo Camper.' },
+      { id: 'cybercab', name: 'Cybercab Robotaxi', price: 220, topSpeed: 165, accel: 30, range: 480, color: 0xd4af37, type: 'cybercab', desc: 'Vehículo autónomo dorado sin volante ni pedales.' },
+      { id: 'cybertruck', name: 'Cybertruck Cyberbeast', price: 350, topSpeed: 209, accel: 48, range: 550, color: 0x94a3b8, type: 'cybertruck', desc: 'Exoesqueleto de acero inoxidable y volante Steer-by-Wire.' },
+      { id: 'modelx', name: 'Model X Plaid', price: 500, topSpeed: 262, accel: 52, range: 560, color: 0x3b82f6, type: 'modelx', desc: 'SUV con puertas Falcon Wing (Alas de Halcón) animadas.' },
+      { id: 'models', name: 'Model S Plaid', price: 650, topSpeed: 322, accel: 60, range: 637, color: 0x1e293b, type: 'sedan', desc: 'Tri-Motor de 1,020 hp con volante Yoke.' },
+      { id: 'semi', name: 'Tesla Semi Truck', price: 850, topSpeed: 135, accel: 26, range: 800, color: 0xe2e8f0, type: 'semi', desc: 'Tractocamión eléctrico con asiento central de mando.' },
+      { id: 'roadster', name: 'Roadster SpaceX', price: 1200, topSpeed: 402, accel: 78, range: 990, color: 0xdc2626, type: 'roadster', desc: 'Hiperdeportivo con propulsores de aire frío.' }
+    ];
+
+    const STORE_APPS = [
+      { id: 'cyberflappy', name: 'CyberFlappy', icon: '🛸', desc: 'Esquiva torres Supercharger con tu Cybertruck.' },
+      { id: 'neonsnake', name: 'Neon Snake EV', icon: '🐍', desc: 'Recolecta celdas de batería en la red.' },
+      { id: 'falconlander', name: 'SpaceX Falcon Lander', icon: '🚀', desc: 'Aterriza un cohete Falcon 9 en la plataforma.' },
+      { id: 'neondodger', name: 'Neon Dodger EV', icon: '🏎️', desc: 'Esquiva obstáculos a alta velocidad en la pista neon.' }
+    ];
+
+    let saveData = {
+      playerName: 'Piloto_EV',
+      coins: 120,
+      unlockedCars: ['model3'],
+      selectedCar: 'model3',
+      graphics: 'medium',
+      apSpeed: 80,
+      volume: 0.6,
+      touchMode: 'auto',
+      fsdProfile: 'standard',
+      sentryEnabled: true,
+      fmIndex: 0,
+      p2pServer: 'global-1',
+      aiConfig: {
+        provider: 'local',
+        model: 'gpt-4o-mini',
+        apiKey: '',
+        systemPrompt: 'Eres Grok / Tesla AI dentro de EV Drive Simulator 3D v3.0. Responde en español de forma breve, útil y con actitud futurista.',
+        allowActions: true
+      }
+    };
+
+    function loadSaveData() {
+      try {
+        const raw = localStorage.getItem('ev_sim_v3_save');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          saveData = {
+            ...saveData,
+            ...parsed,
+            aiConfig: { ...saveData.aiConfig, ...(parsed.aiConfig || {}) }
+          };
+        }
+      } catch (e) {}
+      document.getElementById('player-name-input').value = saveData.playerName;
+      document.getElementById('ap-speed-slider').value = saveData.apSpeed;
+      document.getElementById('ap-speed-val').textContent = `${saveData.apSpeed} km/h`;
+      document.getElementById('vol-slider').value = Math.round(saveData.volume * 100);
+      document.getElementById('vol-val').textContent = `${Math.round(saveData.volume * 100)}%`;
+      document.getElementById('p2p-server-select').value = saveData.p2pServer;
+      syncAIConfigUI();
+      setFSDProfile(saveData.fsdProfile, true);
+      updateSentryUI();
+      updateCoinDisplays();
+    }
+
+    function persistSaveData() {
+      try {
+        saveData.playerName = document.getElementById('player-name-input').value.trim() || 'Piloto_EV';
+        localStorage.setItem('ev_sim_v3_save', JSON.stringify(saveData));
+      } catch (e) {}
+      updateCoinDisplays();
+    }
+
+    function addCoins(amount, reason) {
+      saveData.coins += amount;
+      persistSaveData();
+      showToast(`+${amount} Coins (${reason})`);
+    }
+
+    function updateCoinDisplays() {
+      document.getElementById('menu-coins-display').textContent = saveData.coins;
+      document.getElementById('hud-coins').textContent = saveData.coins;
+      document.getElementById('screen-coins').textContent = saveData.coins;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast-notification');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    // =========================================================================
+    // 3. GARAGE RENDERING
+    // =========================================================================
+    function renderGarage() {
+      const grid = document.getElementById('garage-grid');
+      grid.innerHTML = '';
+      VEHICLES.forEach(car => {
+        const unlocked = saveData.unlockedCars.includes(car.id);
+        const selected = saveData.selectedCar === car.id;
+        const card = document.createElement('div');
+        card.className = `p-3.5 rounded-2xl border transition flex flex-col justify-between ${
+          selected ? 'bg-red-600/20 border-red-500 shadow-lg shadow-red-600/10' : 'bg-white/5 border-white/10 hover:border-white/25'
+        }`;
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-black px-2 py-0.5 rounded-md ${unlocked ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">
+                ${unlocked ? 'En Garaje' : `🪙 ${car.price}`}
+              </span>
+              ${selected ? '<span class="text-[10px] font-black text-red-400 uppercase">Activo</span>' : ''}
+            </div>
+            <h3 class="font-bold text-sm text-white">${car.name}</h3>
+            <p class="text-[11px] text-zinc-400 mt-1 leading-snug">${car.desc}</p>
+            <div class="mt-2.5 space-y-0.5 text-[10px] text-zinc-300">
+              <div class="flex justify-between"><span>Vel. Máx:</span><b>${car.topSpeed} km/h</b></div>
+              <div class="flex justify-between"><span>Autonomía:</span><b>${car.range} km</b></div>
+            </div>
+          </div>
+          <button onclick="selectOrBuyCar('${car.id}')" class="mt-3 w-full py-2 rounded-xl text-xs font-black transition ${
+            selected ? 'bg-white text-black' : unlocked ? 'bg-white/15 hover:bg-white/25 text-white' : 'bg-amber-500 hover:bg-amber-400 text-black'
+          }">
+            ${selected ? 'Seleccionado ✓' : unlocked ? 'Seleccionar' : `Comprar (${car.price})`}
+          </button>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function selectOrBuyCar(carId) {
+      const car = VEHICLES.find(v => v.id === carId);
+      if (!car) return;
+      if (saveData.unlockedCars.includes(carId)) {
+        saveData.selectedCar = carId;
+        persistSaveData();
+        renderGarage();
+        if (playerCarGroup) rebuildPlayerVehicle();
+      } else if (saveData.coins >= car.price) {
+        saveData.coins -= car.price;
+        saveData.unlockedCars.push(carId);
+        saveData.selectedCar = carId;
+        persistSaveData();
+        renderGarage();
+        showToast(`¡Desbloqueaste ${car.name}!`);
+        if (playerCarGroup) rebuildPlayerVehicle();
+      } else {
+        showToast(`Te faltan ${car.price - saveData.coins} coins`);
+      }
+    }
+
+    // =========================================================================
+    // 4. WEB AUDIO ENGINE: EV MOTOR, HORN, PRANK & 15-STATION FM RADIO
+    // =========================================================================
+    const FM_STATIONS = [
+      { freq: '88.1 FM', name: 'Phonk Drift FM', genre: 'Phonk / Bass', desc: 'Cencerros metálicos y bajos pesados para derrapes.', notes: [73.42, 87.31, 98.00, 110.00], wave: 'sawtooth', tempo: 185 },
+      { freq: '89.7 FM', name: 'Synthwave 80s', genre: 'Synthwave', desc: 'Arpegios retro de neón y autopista nocturna.', notes: [110.00, 138.59, 164.81, 220.00, 164.81, 138.59], wave: 'sawtooth', tempo: 210 },
+      { freq: '91.5 FM', name: 'Lo-Fi Chill', genre: 'Lo-Fi', desc: 'Acordes suaves para conducir tranquilo en ciudad.', notes: [130.81, 155.56, 196.00, 233.08], wave: 'sine', tempo: 420 },
+      { freq: '93.3 FM', name: 'Cyberpunk Bass', genre: 'Cyber Bass', desc: 'Pulso industrial futurista de alta tensión.', notes: [65.41, 77.78, 98.00, 103.83], wave: 'square', tempo: 195 },
+      { freq: '95.1 FM', name: 'House Nocturno', genre: 'Deep House', desc: 'Groove elegante para la costa y la noche.', notes: [110.00, 110.00, 130.81, 146.83], wave: 'triangle', tempo: 240 },
+      { freq: '96.9 FM', name: 'Rock / Metal EV', genre: 'Rock / Metal', desc: 'Riffs potentes para acelerar en la pista.', notes: [82.41, 82.41, 98.00, 110.00, 123.47], wave: 'sawtooth', tempo: 165 },
+      { freq: '98.5 FM', name: 'Retro Arcade', genre: '8-Bit / Chiptune', desc: 'Melodías clásicas de consola arcade.', notes: [261.63, 329.63, 392.00, 523.25, 392.00, 329.63], wave: 'square', tempo: 160 },
+      { freq: '100.1 FM', name: 'Jazz Café', genre: 'Smooth Jazz', desc: 'Notas cálidas y relajantes en cabina.', notes: [174.61, 220.00, 261.63, 329.63], wave: 'sine', tempo: 360 },
+      { freq: '101.7 FM', name: 'Urbano / Trap', genre: 'Urbano', desc: 'Ritmo urbano con sub-graves marcados.', notes: [87.31, 87.31, 116.54, 130.81], wave: 'triangle', tempo: 220 },
+      { freq: '103.3 FM', name: 'Ambient Espacial', genre: 'Space Ambient', desc: 'Atmósferas etéreas estilo Starship y órbita.', notes: [146.83, 220.00, 293.66, 329.63], wave: 'sine', tempo: 520 },
+      { freq: '104.9 FM', name: 'Tropical / Latina', genre: 'Ritmo Latino', desc: 'Sabor cálido para la carretera costera y playa.', notes: [146.83, 196.00, 220.00, 246.94], wave: 'triangle', tempo: 205 },
+      { freq: '106.1 FM', name: 'Techno Gigafactory', genre: 'Industrial Techno', desc: 'Pulso mecánico de línea de producción.', notes: [92.50, 92.50, 110.00, 123.47], wave: 'sawtooth', tempo: 155 },
+      { freq: '107.1 FM', name: 'Acoustic Camper', genre: 'Folk / Camper', desc: 'Acordes serenos junto a la fogata del campamento.', notes: [196.00, 246.94, 293.66, 392.00], wave: 'triangle', tempo: 390 },
+      { freq: '107.9 FM', name: 'Traffic / Info EV', genre: 'Info / Radar', desc: 'Boletín de tráfico IA, Superchargers y clima.', notes: [440.00, 554.37, 659.25], wave: 'sine', tempo: 600 },
+      { freq: '108.5 FM', name: 'Night Drive', genre: 'Darkwave / Drive', desc: 'Crucero nocturno profundo sin prisa.', notes: [98.00, 123.47, 146.83, 185.00], wave: 'sawtooth', tempo: 280 }
+    ];
+
+    let audioCtx = null;
+    let motorOsc = null, motorGain = null;
+    let fmTimer = null;
+    let fmPlaying = false;
+    let fmStep = 0;
+
+    function initAudio() {
+      if (audioCtx) return;
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        motorOsc = audioCtx.createOscillator();
+        motorGain = audioCtx.createGain();
+        motorOsc.type = 'triangle';
+        motorOsc.frequency.value = 60;
+        motorGain.gain.value = 0;
+        motorOsc.connect(motorGain);
+        motorGain.connect(audioCtx.destination);
+        motorOsc.start();
+      } catch (e) {}
+    }
+
+    function updateMotorAudio(speedKmh) {
+      if (!audioCtx || !motorGain) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const targetGain = Math.min(0.055, (Math.abs(speedKmh) / 280) * 0.055) * saveData.volume;
+      motorGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.08);
+      motorOsc.frequency.setTargetAtTime(60 + Math.abs(speedKmh) * 1.5, audioCtx.currentTime, 0.08);
+    }
+
+    function playHorn() {
+      initAudio();
+      if (!audioCtx) return;
+      const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o1.frequency.value = 440; o2.frequency.value = 554.37;
+      g.gain.value = 0.14 * saveData.volume;
+      o1.connect(g); o2.connect(g); g.connect(audioCtx.destination);
+      o1.start(); o2.start();
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+      o1.stop(audioCtx.currentTime + 0.36); o2.stop(audioCtx.currentTime + 0.36);
+    }
+
+    function playSentryChime() {
+      initAudio();
+      if (!audioCtx || saveData.volume <= 0) return;
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+      osc.frequency.setValueAtTime(660, audioCtx.currentTime + 0.1);
+      g.gain.value = 0.08 * saveData.volume;
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start();
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
+      osc.stop(audioCtx.currentTime + 0.23);
+    }
+
+    function triggerEmissionsPrank() {
+      initAudio();
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(145, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(52, audioCtx.currentTime + 0.45);
+      gain.gain.setValueAtTime(0.18 * saveData.volume, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.48);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + 0.5);
+      showToast('💨 Tesla Emissions Testing Mode');
+    }
+
+    function renderFMStationsGrid() {
+      const grid = document.getElementById('fm-stations-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+      FM_STATIONS.forEach((st, idx) => {
+        const active = saveData.fmIndex === idx;
+        const btn = document.createElement('button');
+        btn.onclick = () => {
+          tuneFMByIndex(idx);
+          if (!fmPlaying) toggleFMRadio(true);
+        };
+        btn.className = `p-2.5 rounded-xl border text-left transition flex flex-col justify-between ${
+          active ? 'bg-emerald-500/20 border-emerald-400 text-white' : 'bg-white/5 hover:bg-white/10 border-white/10 text-zinc-300'
+        }`;
+        btn.innerHTML = `
+          <div class="flex items-center justify-between text-xs font-black">
+            <span class="font-mono text-emerald-300">${st.freq}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-black/40 text-zinc-300">${st.genre}</span>
+          </div>
+          <div class="text-xs font-bold text-white mt-1 truncate">${st.name}</div>
+        `;
+        grid.appendChild(btn);
+      });
+    }
+
+    function tuneFMByIndex(idx) {
+      saveData.fmIndex = ((idx % FM_STATIONS.length) + FM_STATIONS.length) % FM_STATIONS.length;
+      persistSaveData();
+      const st = FM_STATIONS[saveData.fmIndex];
+      document.getElementById('fm-dial-slider').value = saveData.fmIndex;
+      document.getElementById('fm-freq-display').textContent = st.freq;
+      document.getElementById('fm-station-name').textContent = st.name;
+      document.getElementById('fm-station-genre').textContent = st.genre;
+      document.getElementById('fm-station-desc').textContent = st.desc;
+      document.getElementById('screen-fm-mini').textContent = `📻 ${st.freq}`;
+      renderFMStationsGrid();
+      if (fmPlaying) restartFMSynthLoop();
+    }
+
+    function prevFMStation() { tuneFMByIndex(saveData.fmIndex - 1); }
+    function nextFMStation() { tuneFMByIndex(saveData.fmIndex + 1); }
+
+    function toggleFMRadio(forceState) {
+      initAudio();
+      fmPlaying = typeof forceState === 'boolean' ? forceState : !fmPlaying;
+      const btn = document.getElementById('fm-power-btn');
+      if (fmPlaying) {
+        btn.textContent = '⏹ Apagar FM';
+        btn.className = 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-black text-white';
+        restartFMSynthLoop();
+      } else {
+        btn.textContent = '▶ Encender FM';
+        btn.className = 'px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-black text-white';
+        clearInterval(fmTimer);
+      }
+    }
+
+    function restartFMSynthLoop() {
+      clearInterval(fmTimer);
+      const st = FM_STATIONS[saveData.fmIndex];
+      fmTimer = setInterval(() => {
+        if (!audioCtx || !fmPlaying || saveData.volume <= 0) return;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = st.wave;
+        osc.frequency.value = st.notes[fmStep % st.notes.length];
+        const dur = (st.tempo / 1000) * 0.85;
+        g.gain.setValueAtTime(0.055 * saveData.volume, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur + 0.02);
+        fmStep++;
+      }, st.tempo);
+    }
+
+    // =========================================================================
+    // 5. THREE.JS 3D WORLD: 6 BIOMES, PROPS, TRAFFIC, PEDESTRIANS & VEHICLES
+    // =========================================================================
+    let scene, camera, renderer, dirLight;
+    let playerCarGroup, steeringWheelMesh, screenMeshCanvas, screenMeshTexture;
+    let falconWingLeft, falconWingRight;
+    let doorsOpen = false;
+    let wheels = [], aiCars = [], pedestrians = [], superchargerStalls = [], headlights = [];
+    let headlightsOn = true;
+    let lightShowActive = false;
+    let santaModeActive = false;
+    let snowParticles = null;
+
+    const carState = {
+      x: 0, y: 0, z: 25,
+      vy: 0,
+      heading: 0,
+      speed: 0,
+      steerAngle: 0,
+      battery: 96.0,
+      gear: 'P',
+      autopilot: false,
+      isCharging: false,
+      camperMode: false,
+      nearestObstacleDist: 999
+    };
+
+    let cameraMode = 'interior';
+    let camYawOffset = 0, camPitchOffset = 0.16;
+    let isDraggingMouse = false, prevMouseX = 0, prevMouseY = 0;
+    const keys = { w: false, a: false, s: false, d: false, space: false };
+
+    const ROAD_LOOP = [
+      { x: 0, z: 85 }, { x: 85, z: 85 }, { x: 85, z: -85 },
+      { x: 0, z: -85 }, { x: -85, z: -85 }, { x: -85, z: 85 }
+    ];
+    let currentWaypointIdx = 0;
+
+    function initThreeWorld() {
+      const canvas = document.getElementById('game-canvas');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x090d1a);
+      scene.fog = new THREE.FogExp2(0x090d1a, 0.0022);
+
+      camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.08, 1100);
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      const hemi = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.85);
+      scene.add(hemi);
+
+      dirLight = new THREE.DirectionalLight(0xfff1d6, 1.2);
+      dirLight.position.set(140, 200, 100);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      const d = 180;
+      dirLight.shadow.camera.left = -d; dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
+      scene.add(dirLight);
+
+      buildExpandedWorld();
+      rebuildPlayerVehicle();
+      spawnAITrafficAndPedestrians();
+      createSnowSystem();
+
+      window.addEventListener('resize', onWindowResize);
+      setupInputListeners();
+    }
+
+    function buildExpandedWorld() {
+      // 1. Ciudad Neon
+      const cityGround = new THREE.Mesh(
+        new THREE.PlaneGeometry(340, 340),
+        new THREE.MeshStandardMaterial({ color: 0x181b24, roughness: 0.9 })
+      );
+      cityGround.rotation.x = -Math.PI / 2;
+      cityGround.receiveShadow = true;
+      scene.add(cityGround);
+
+      // 2. Autopista y Playa
+      const sandBeach = new THREE.Mesh(
+        new THREE.PlaneGeometry(160, 700),
+        new THREE.MeshStandardMaterial({ color: 0xe6c88a, roughness: 0.95 })
+      );
+      sandBeach.rotation.x = -Math.PI / 2;
+      sandBeach.position.set(-250, -0.02, 0);
+      scene.add(sandBeach);
+
+      const oceanWater = new THREE.Mesh(
+        new THREE.PlaneGeometry(400, 900),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.2, metalness: 0.6 })
+      );
+      oceanWater.rotation.x = -Math.PI / 2;
+      oceanWater.position.set(-510, -0.15, 0);
+      scene.add(oceanWater);
+
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a });
+      for (let i = -240; i <= 240; i += 45) {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 6, 8), trunkMat);
+        trunk.position.set(-215, 3, i);
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(2.8, 1.8, 7), leafMat);
+        crown.position.set(-215, 6.2, i);
+        scene.add(trunk, crown);
+      }
+
+      // 3. Desierto de Mojave
+      const desertGround = new THREE.Mesh(
+        new THREE.PlaneGeometry(550, 750),
+        new THREE.MeshStandardMaterial({ color: 0xc29356, roughness: 0.95 })
+      );
+      desertGround.rotation.x = -Math.PI / 2;
+      desertGround.position.set(430, -0.04, 0);
+      scene.add(desertGround);
+
+      const duneMat = new THREE.MeshStandardMaterial({ color: 0xb07d3f });
+      const cactusMat = new THREE.MeshStandardMaterial({ color: 0x2f6f3e });
+      for (let i = 0; i < 42; i++) {
+        const dx = 195 + Math.random() * 380;
+        const dz = -260 + Math.random() * 520;
+        const dune = new THREE.Mesh(new THREE.ConeGeometry(14 + Math.random() * 18, 5 + Math.random() * 6, 12), duneMat);
+        dune.position.set(dx, 2, dz);
+        scene.add(dune);
+        if (i % 2 === 0) {
+          const cactus = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 3.8, 8), cactusMat);
+          cactus.position.set(dx + 7, 1.9, dz + 4);
+          scene.add(cactus);
+        }
+      }
+
+      // 4. Bosque y Zona Camper
+      const camperGround = new THREE.Mesh(
+        new THREE.CircleGeometry(34, 28),
+        new THREE.MeshStandardMaterial({ color: 0x2d4732 })
+      );
+      camperGround.rotation.x = -Math.PI / 2;
+      camperGround.position.set(270, 0.05, -150);
+      scene.add(camperGround);
+
+      const tent = new THREE.Mesh(new THREE.ConeGeometry(3.6, 2.8, 4), new THREE.MeshStandardMaterial({ color: 0xea580c }));
+      tent.position.set(280, 1.4, -156);
+      scene.add(tent);
+
+      const fireLight = new THREE.PointLight(0xff6b00, 3, 30);
+      fireLight.position.set(268, 1.5, -146);
+      scene.add(fireLight);
+
+      // 5. Gigafactory & Pista con Rampa de Salto
+      const gigaPad = new THREE.Mesh(
+        new THREE.PlaneGeometry(360, 240),
+        new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.7 })
+      );
+      gigaPad.rotation.x = -Math.PI / 2;
+      gigaPad.position.set(0, 0.02, -310);
+      scene.add(gigaPad);
+
+      const gigaBuilding = new THREE.Mesh(
+        new THREE.BoxGeometry(110, 22, 55),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.4, roughness: 0.3 })
+      );
+      gigaBuilding.position.set(-70, 11, -340);
+      const redStripe = new THREE.Mesh(
+        new THREE.BoxGeometry(111, 2.5, 56),
+        new THREE.MeshBasicMaterial({ color: 0xef4444 })
+      );
+      redStripe.position.set(-70, 19, -340);
+      scene.add(gigaBuilding, redStripe);
+
+      const ramp1 = new THREE.Mesh(
+        new THREE.BoxGeometry(14, 2.4, 22),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b })
+      );
+      ramp1.position.set(65, 0.6, -290);
+      ramp1.rotation.x = -0.18;
+      scene.add(ramp1);
+
+      // 6. Road Network & Streetlights
+      const roadMat = new THREE.MeshStandardMaterial({ color: 0x0f1117, roughness: 0.7 });
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6 });
+
+      function createRoad(x, z, w, l) {
+        const r = new THREE.Mesh(new THREE.PlaneGeometry(w, l), roadMat);
+        r.rotation.x = -Math.PI / 2;
+        r.position.set(x, 0.04, z);
+        scene.add(r);
+
+        const s = new THREE.Mesh(new THREE.PlaneGeometry(w > l ? w : 0.35, w > l ? 0.35 : l), lineMat);
+        s.rotation.x = -Math.PI / 2;
+        s.position.set(x, 0.05, z);
+        scene.add(s);
+      }
+
+      createRoad(0, 85, 184, 14);
+      createRoad(0, -85, 184, 14);
+      createRoad(85, 0, 14, 184);
+      createRoad(-85, 0, 14, 184);
+      createRoad(0, 0, 14, 170);
+      createRoad(-155, 0, 140, 12);
+      createRoad(195, 0, 220, 12);
+      createRoad(0, -180, 14, 200);
+
+      // Farolas urbanas con luz cálida
+      for (let p = -70; p <= 70; p += 35) {
+        const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 6.5, 8), poleMat);
+        lampPole.position.set(8, 3.25, p);
+        const lampBulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        lampBulb.position.set(8, 6.5, p);
+        scene.add(lampPole, lampBulb);
+      }
+
+      // Edificios Ciudad con Franjas Neon
+      const neonColors = [0x38bdf8, 0xf43f5e, 0xa855f7, 0x10b981];
+      const blocks = [
+        { x: -42, z: -42 }, { x: 42, z: -42 },
+        { x: -42, z: 42 },  { x: 42, z: 42 },
+        { x: -125, z: -45 }, { x: -125, z: 45 },
+        { x: 125, z: -45 }
+      ];
+      blocks.forEach((b, idx) => {
+        const h = 22 + (idx % 4) * 14;
+        const bMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(36, h, 36),
+          new THREE.MeshStandardMaterial({ color: 0x1e2433, roughness: 0.35, metalness: 0.4 })
+        );
+        bMesh.position.set(b.x, h / 2, b.z);
+        const neonRing = new THREE.Mesh(
+          new THREE.BoxGeometry(36.6, 0.8, 36.6),
+          new THREE.MeshBasicMaterial({ color: neonColors[idx % neonColors.length] })
+        );
+        neonRing.position.set(b.x, h - 2, b.z);
+        scene.add(bMesh, neonRing);
+      });
+
+      buildSuperchargerStation(-38, 0);
+    }
+
+    function buildSuperchargerStation(sx, sz) {
+      const pad = new THREE.Mesh(
+        new THREE.BoxGeometry(28, 0.16, 18),
+        new THREE.MeshStandardMaterial({ color: 0x27272a })
+      );
+      pad.position.set(sx, 0.08, sz);
+      scene.add(pad);
+
+      const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(26, 0.45, 10),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7 })
+      );
+      roof.position.set(sx, 5.4, sz - 3);
+      scene.add(roof);
+
+      superchargerStalls = [];
+      for (let i = 0; i < 4; i++) {
+        const px = sx - 9 + i * 6;
+        const pz = sz - 5;
+
+        const pillar = new THREE.Mesh(
+          new THREE.BoxGeometry(0.7, 2.2, 0.45),
+          new THREE.MeshStandardMaterial({ color: 0xffffff })
+        );
+        pillar.position.set(px, 1.1, pz);
+        const glow = new THREE.Mesh(
+          new THREE.BoxGeometry(0.45, 1.5, 0.5),
+          new THREE.MeshBasicMaterial({ color: 0xef4444 })
+        );
+        glow.position.set(px, 1.15, pz);
+        const slot = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.5, 6.4),
+          new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.24 })
+        );
+        slot.rotation.x = -Math.PI / 2;
+        slot.position.set(px, 0.17, pz + 4.3);
+        scene.add(pillar, glow, slot);
+        superchargerStalls.push({ x: px, z: pz + 4.3 });
+      }
+    }
+
+    function createSnowSystem() {
+      const count = 900;
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(count * 3);
+      for (let i = 0; i < count * 3; i += 3) {
+        pos[i] = (Math.random() - 0.5) * 140;
+        pos[i + 1] = Math.random() * 45;
+        pos[i + 2] = (Math.random() - 0.5) * 140;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      snowParticles = new THREE.Points(
+        geo,
+        new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, transparent: true, opacity: 0.85 })
+      );
+      snowParticles.visible = false;
+      scene.add(snowParticles);
+    }
+
+    function rebuildPlayerVehicle() {
+      if (playerCarGroup) scene.remove(playerCarGroup);
+      playerCarGroup = new THREE.Group();
+      wheels = [];
+      headlights = [];
+      falconWingLeft = null;
+      falconWingRight = null;
+      steeringWheelMesh = null;
+
+      const spec = VEHICLES.find(v => v.id === saveData.selectedCar) || VEHICLES[0];
+      document.getElementById('screen-car-name').textContent = spec.name;
+
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: spec.color,
+        metalness: spec.type === 'cybertruck' ? 0.88 : 0.65,
+        roughness: spec.type === 'cybertruck' ? 0.22 : 0.2
+      });
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a, transparent: true, opacity: 0.32, roughness: 0.1, metalness: 0.9
+      });
+
+      const isSemi = spec.type === 'semi';
+      const chassisW = isSemi ? 2.55 : 2.08;
+      const chassisL = isSemi ? 6.4 : 4.65;
+      const chassisH = isSemi ? 1.1 : 0.56;
+
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(chassisW, chassisH, chassisL), bodyMat);
+      chassis.position.y = isSemi ? 0.95 : 0.62;
+      chassis.castShadow = true;
+      playerCarGroup.add(chassis);
+
+      if (spec.type === 'cybertruck') {
+        const peak = new THREE.Mesh(new THREE.ConeGeometry(1.52, 4.5, 3), bodyMat);
+        peak.rotation.x = Math.PI / 2;
+        peak.rotation.y = Math.PI / 6;
+        peak.scale.set(1.36, 1, 0.68);
+        peak.position.set(0, 1.28, -0.1);
+        playerCarGroup.add(peak);
+      } else if (isSemi) {
+        const semiCab = new THREE.Mesh(new THREE.BoxGeometry(2.45, 2.1, 3.2), bodyMat);
+        semiCab.position.set(0, 2.35, 1.2);
+        playerCarGroup.add(semiCab);
+      } else {
+        const cabinH = (spec.type === 'suv' || spec.type === 'modelx') ? 0.74 : 0.58;
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.8, cabinH, 2.4), glassMat);
+        cabin.position.set(0, 1.18, -0.15);
+        playerCarGroup.add(cabin);
+
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.08, 1.85), bodyMat);
+        roof.position.set(0, 1.18 + cabinH / 2, -0.2);
+        playerCarGroup.add(roof);
+      }
+
+      if (spec.type === 'modelx' || spec.type === 'roadster') {
+        falconWingLeft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.75, 1.25), bodyMat);
+        falconWingLeft.position.set(0.95, 1.18, -0.35);
+        falconWingRight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.75, 1.25), bodyMat);
+        falconWingRight.position.set(-0.95, 1.18, -0.35);
+        playerCarGroup.add(falconWingLeft, falconWingRight);
+      }
+
+      const dashMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.8 });
+      const seatMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+
+      const dashY = isSemi ? 1.65 : 0.92;
+      const dashZ = isSemi ? 2.15 : 0.92;
+      const dashboard = new THREE.Mesh(new THREE.BoxGeometry(chassisW - 0.32, 0.3, 0.55), dashMat);
+      dashboard.position.set(0, dashY, dashZ);
+      playerCarGroup.add(dashboard);
+
+      screenMeshCanvas = document.createElement('canvas');
+      screenMeshCanvas.width = 512;
+      screenMeshCanvas.height = 320;
+      screenMeshTexture = new THREE.CanvasTexture(screenMeshCanvas);
+
+      const screenBezel = new THREE.Mesh(
+        new THREE.BoxGeometry(0.48, 0.31, 0.03),
+        new THREE.MeshStandardMaterial({ color: 0x09090b })
+      );
+      screenBezel.position.set(isSemi ? 0.35 : 0, dashY + 0.16, dashZ - 0.25);
+      screenBezel.rotation.x = -0.22;
+      playerCarGroup.add(screenBezel);
+
+      const screenDisplay = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.45, 0.28),
+        new THREE.MeshBasicMaterial({ map: screenMeshTexture })
+      );
+      screenDisplay.position.set(isSemi ? 0.35 : 0, dashY + 0.16, dashZ - 0.268);
+      screenDisplay.rotation.x = -0.22;
+      screenDisplay.rotation.y = Math.PI;
+      playerCarGroup.add(screenDisplay);
+
+      if (spec.type !== 'cybercab') {
+        steeringWheelMesh = new THREE.Group();
+        const driverX = isSemi ? 0 : 0.42;
+        steeringWheelMesh.position.set(driverX, dashY + 0.08, dashZ - 0.32);
+        steeringWheelMesh.rotation.x = 0.35;
+
+        const isYoke = (spec.id === 'models' || spec.id === 'cybertruck' || spec.id === 'roadster');
+        const rimGeo = isYoke
+          ? new THREE.BoxGeometry(0.34, 0.16, 0.03)
+          : new THREE.TorusGeometry(0.17, 0.022, 12, 28);
+        const wheelRim = new THREE.Mesh(rimGeo, new THREE.MeshStandardMaterial({ color: 0x111827 }));
+        steeringWheelMesh.add(wheelRim);
+        playerCarGroup.add(steeringWheelMesh);
+      }
+
+      const seatXList = isSemi ? [0] : [0.42, -0.42];
+      seatXList.forEach(sx => {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 0.5), seatMat);
+        base.position.set(sx, dashY - 0.35, dashZ - 0.85);
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.62, 0.12), seatMat);
+        back.position.set(sx, dashY - 0.05, dashZ - 1.06);
+        back.rotation.x = -0.15;
+        playerCarGroup.add(base, back);
+      });
+
+      const wheelRadius = isSemi ? 0.52 : 0.36;
+      const wheelGeo = new THREE.CylinderGeometry(wheelRadius, wheelRadius, 0.28, 20);
+      wheelGeo.rotateZ(Math.PI / 2);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8 });
+
+      const wx = chassisW * 0.48;
+      const wzList = isSemi ? [2.1, -1.2, -2.3] : [1.45, -1.45];
+      wzList.forEach(wz => {
+        [wx, -wx].forEach(sideX => {
+          const w = new THREE.Mesh(wheelGeo, wheelMat);
+          w.position.set(sideX, wheelRadius, wz);
+          playerCarGroup.add(w);
+          wheels.push(w);
+        });
+      });
+
+      [-0.75, 0.75].forEach(lx => {
+        const spot = new THREE.SpotLight(0xffffff, 1.8, 65, Math.PI / 4.5, 0.5);
+        spot.position.set(lx, 0.85, chassisL * 0.48);
+        spot.target.position.set(lx, 0.2, 18);
+        playerCarGroup.add(spot, spot.target);
+        headlights.push(spot);
+      });
+
+      playerCarGroup.position.set(carState.x, carState.y, carState.z);
+      scene.add(playerCarGroup);
+    }
+
+    function toggleDoorsAction() {
+      doorsOpen = !doorsOpen;
+      if (falconWingLeft && falconWingRight) {
+        falconWingLeft.rotation.z = doorsOpen ? -1.1 : 0;
+        falconWingLeft.position.y = doorsOpen ? 1.65 : 1.18;
+        falconWingRight.rotation.z = doorsOpen ? 1.1 : 0;
+        falconWingRight.position.y = doorsOpen ? 1.65 : 1.18;
+        showToast(doorsOpen ? '🦅 Alas de Halcón Abiertas' : '🦅 Alas Cerradas');
+      } else {
+        showToast('Maletero / Seguros alternados');
+      }
+    }
+
+    function updateCockpitScreenTexture() {
+      if (!screenMeshCanvas || !screenMeshTexture) return;
+      const ctx = screenMeshCanvas.getContext('2d');
+      ctx.fillStyle = carState.camperMode ? '#1c1008' : '#0a0e17';
+      ctx.fillRect(0, 0, 512, 320);
+
+      if (carState.camperMode) {
+        ctx.fillStyle = '#fb923c';
+        ctx.font = 'bold 26px Inter, sans-serif';
+        ctx.fillText('⛺ MODO CAMPER ACTIVO', 28, 55);
+        ctx.beginPath();
+        ctx.arc(256, 195, 52 + Math.sin(Date.now() * 0.01) * 7, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.75)';
+        ctx.fill();
+      } else {
+        const kmh = Math.round(Math.abs(carState.speed) * 3.6);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 76px Inter, sans-serif';
+        ctx.fillText(`${kmh}`, 28, 95);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 20px Inter, sans-serif';
+        ctx.fillText(`KM/H   [${carState.gear}]`, 30, 128);
+
+        ctx.fillStyle = carState.isCharging ? '#34d399' : '#e2e8f0';
+        ctx.font = 'bold 22px Inter, sans-serif';
+        ctx.fillText(`🔋 ${Math.round(carState.battery)}%`, 30, 175);
+
+        ctx.fillStyle = '#34d399';
+        ctx.font = 'bold 18px Inter, sans-serif';
+        ctx.fillText(`📻 ${FM_STATIONS[saveData.fmIndex].freq}`, 30, 212);
+
+        if (carState.autopilot) {
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillText(`🛞 FSD ${saveData.fsdProfile.toUpperCase()}`, 30, 248);
+        }
+
+        ctx.strokeStyle = carState.autopilot ? '#38bdf8' : '#475569';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(330, 290); ctx.lineTo(365, 60);
+        ctx.moveTo(465, 290); ctx.lineTo(430, 60);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(382, 185, 32, 58);
+      }
+      screenMeshTexture.needsUpdate = true;
+    }
+
+    function spawnAITrafficAndPedestrians() {
+      const colors = [0x3b82f6, 0xeab308, 0x10b981, 0xa855f7, 0xf97316, 0xec4899];
+      for (let i = 0; i < 6; i++) {
+        const group = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(1.95, 0.75, 4.2),
+          new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.3 })
+        );
+        body.position.y = 0.65;
+        const top = new THREE.Mesh(
+          new THREE.BoxGeometry(1.65, 0.55, 2.1),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b })
+        );
+        top.position.y = 1.25;
+        group.add(body, top);
+
+        const wpIdx = i % ROAD_LOOP.length;
+        group.position.set(ROAD_LOOP[wpIdx].x, 0, ROAD_LOOP[wpIdx].z);
+        scene.add(group);
+        aiCars.push({ mesh: group, wpIndex: (wpIdx + 1) % ROAD_LOOP.length, speed: 12 + (i % 3) * 2.5 });
+      }
+
+      const shirts = [0xf43f5e, 0x38bdf8, 0xfacc15, 0x4ade80, 0xc084fc];
+      for (let i = 0; i < 16; i++) {
+        const ped = new THREE.Group();
+        const torso = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.25, 1.1, 8),
+          new THREE.MeshStandardMaterial({ color: shirts[i % shirts.length] })
+        );
+        torso.position.y = 0.85;
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.18, 10, 10),
+          new THREE.MeshStandardMaterial({ color: 0xfde68a })
+        );
+        head.position.y = 1.6;
+        ped.add(torso, head);
+
+        const px = -70 + (i * 11) % 140;
+        const pz = (i % 2 === 0) ? 72 : -72;
+        ped.position.set(px, 0, pz);
+        scene.add(ped);
+        pedestrians.push({ mesh: ped, dir: i % 2 === 0 ? 1 : -1, minX: -72, maxX: 72 });
+      }
+    }
+
+    function updateAIEntities(dt) {
+      aiCars.forEach(ai => {
+        const target = ROAD_LOOP[ai.wpIndex];
+        const dx = target.x - ai.mesh.position.x;
+        const dz = target.z - ai.mesh.position.z;
+        const dist = Math.hypot(dx, dz);
+
+        if (dist < 4.5) {
+          ai.wpIndex = (ai.wpIndex + 1) % ROAD_LOOP.length;
+        } else {
+          const distToPlayer = ai.mesh.position.distanceTo(playerCarGroup.position);
+          const spd = distToPlayer < 13 ? 0 : ai.speed;
+          const angle = Math.atan2(dx, dz);
+          ai.mesh.rotation.y = angle;
+          ai.mesh.position.x += Math.sin(angle) * spd * dt;
+          ai.mesh.position.z += Math.cos(angle) * spd * dt;
+        }
+      });
+
+      pedestrians.forEach((p, idx) => {
+        p.mesh.position.x += p.dir * 1.7 * dt;
+        p.mesh.position.y = Math.abs(Math.sin(Date.now() * 0.008 + idx)) * 0.08;
+        if (p.mesh.position.x > p.maxX) p.dir = -1;
+        if (p.mesh.position.x < p.minX) p.dir = 1;
+      });
+    }
+
+    // =========================================================================
+    // 6. REAL FSD (CHILL / STANDARD / MAD MAX) + REAL SENTRY MODE
+    // =========================================================================
+    const FSD_PROFILES = {
+      chill:    { label: 'Chill',    speedMult: 0.75, stopDist: 20, steerGain: 1.5, tag: '🍃 FSD Chill' },
+      standard: { label: 'Standard', speedMult: 1.00, stopDist: 15, steerGain: 1.8, tag: '⚡ FSD Standard' },
+      madmax:   { label: 'Mad Max',  speedMult: 1.45, stopDist: 10, steerGain: 2.3, tag: '🔥 FSD Mad Max' }
+    };
+
+    function setFSDProfile(profile, silent = false) {
+      if (!FSD_PROFILES[profile]) return;
+      saveData.fsdProfile = profile;
+      persistSaveData();
+
+      document.getElementById('hud-fsd-profile-label').textContent = FSD_PROFILES[profile].label;
+      document.getElementById('fsd-status-tag').textContent = FSD_PROFILES[profile].tag;
+
+      ['chill', 'standard', 'madmax'].forEach(p => {
+        const el = document.getElementById(`fsd-btn-${p}`);
+        if (!el) return;
+        el.className = p === profile
+          ? 'py-1.5 rounded-lg bg-sky-600/40 border border-sky-400 text-[11px] font-black text-white'
+          : 'py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-bold text-zinc-300';
+      });
+      if (!silent) showToast(`Perfil FSD cambiado a ${FSD_PROFILES[profile].label}`);
+    }
+
+    let sentryEvents = [];
+    let lastSentryAlertTime = 0;
+
+    function toggleSentryMode() {
+      saveData.sentryEnabled = !saveData.sentryEnabled;
+      persistSaveData();
+      updateSentryUI();
+      showToast(saveData.sentryEnabled ? '👁️ Sentry Mode Activado' : 'Sentry Mode Desactivado');
+    }
+
+    function updateSentryUI() {
+      const st = saveData.sentryEnabled ? 'ON' : 'OFF';
+      document.getElementById('hud-sentry-status').textContent = st;
+      document.getElementById('sentry-tab-state').textContent = st;
+      document.getElementById('sentry-event-count').textContent = sentryEvents.length;
+    }
+
+    function clearSentryEvents() {
+      sentryEvents = [];
+      updateSentryUI();
+      document.getElementById('sentry-events-log').innerHTML = '<div class="text-zinc-500 italic">Registro limpiado.</div>';
+    }
+
+    function evaluateProximityAndSentry(now) {
+      let minDist = 999;
+      let closestLabel = '';
+
+      aiCars.forEach((ai, idx) => {
+        const d = ai.mesh.position.distanceTo(playerCarGroup.position);
+        if (d < minDist) { minDist = d; closestLabel = `Auto IA #${idx + 1}`; }
+      });
+      pedestrians.forEach((p, idx) => {
+        const d = p.mesh.position.distanceTo(playerCarGroup.position);
+        if (d < minDist) { minDist = d; closestLabel = `Peatón #${idx + 1}`; }
+      });
+
+      carState.nearestObstacleDist = minDist;
+      const distLabelEl = document.getElementById('fsd-nearest-dist');
+      if (distLabelEl) distLabelEl.textContent = minDist < 120 ? `Radar: ${minDist.toFixed(1)} m` : 'Radar: Despejado';
+
+      const perimEl = document.getElementById('sentry-perimeter-status');
+      const alertBanner = document.getElementById('sentry-alert-banner');
+
+      if (!saveData.sentryEnabled) {
+        if (perimEl) perimEl.textContent = 'Sentry Desactivado';
+        alertBanner.classList.add('hidden');
+        return;
+      }
+
+      if (minDist < 14) {
+        if (perimEl) perimEl.textContent = `ALERTA: ${closestLabel} a ${minDist.toFixed(1)}m`;
+        document.getElementById('sentry-alert-detail').textContent = `${closestLabel} a ${minDist.toFixed(1)}m del vehículo`;
+        alertBanner.classList.remove('hidden');
+
+        if (now - lastSentryAlertTime > 4500) {
+          lastSentryAlertTime = now;
+          playSentryChime();
+          const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          const entry = `[${timeStr}] ${closestLabel} a ${minDist.toFixed(1)}m`;
+          sentryEvents.unshift(entry);
+          updateSentryUI();
+
+          const logBox = document.getElementById('sentry-events-log');
+          if (logBox) {
+            if (sentryEvents.length === 1) logBox.innerHTML = '';
+            const item = document.createElement('div');
+            item.className = 'p-1.5 rounded-lg bg-red-500/15 border border-red-500/30 text-red-200';
+            item.textContent = entry;
+            logBox.prepend(item);
+          }
+        }
+      } else {
+        if (perimEl) perimEl.textContent = 'Perímetro 360°: Seguro';
+        alertBanner.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 7. VEHICLE PHYSICS, GAMEPAD & RIDE-ALONG FOLLOW
+    // =========================================================================
+    function pollGamepad() {
+      const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+      const gp = gps[0];
+      const badge = document.getElementById('gamepad-badge');
+      if (!gp) {
+        badge.classList.add('hidden');
+        return null;
+      }
+      badge.classList.remove('hidden');
+
+      if (gp.buttons[3]?.pressed && !window._gpYLock) { toggleAutopilot(); window._gpYLock = true; }
+      if (!gp.buttons[3]?.pressed) window._gpYLock = false;
+
+      if (gp.buttons[2]?.pressed && !window._gpXLock) { toggleCameraView(); window._gpXLock = true; }
+      if (!gp.buttons[2]?.pressed) window._gpXLock = false;
+
+      const gas = gp.buttons[7]?.value || 0;
+      const brake = gp.buttons[6]?.value || 0;
+      const steer = Math.abs(gp.axes[0]) > 0.12 ? -gp.axes[0] : 0;
+      return { gas, brake, steer };
+    }
+
+    function updateVehiclePhysics(dt) {
+      // If riding inside a remote player's car, mirror their position smoothly
+      if (rideAlongPeerId && remotePlayers[rideAlongPeerId]) {
+        const rp = remotePlayers[rideAlongPeerId];
+        carState.x = rp.mesh.position.x;
+        carState.y = rp.mesh.position.y - 0.7;
+        carState.z = rp.mesh.position.z;
+        carState.heading = rp.mesh.rotation.y;
+        carState.speed = 14;
+        carState.gear = 'D';
+        playerCarGroup.visible = false;
+        playerCarGroup.position.set(carState.x, carState.y, carState.z);
+        playerCarGroup.rotation.y = carState.heading;
+        updateHUDTelemetry(VEHICLES.find(v => v.id === saveData.selectedCar) || VEHICLES[0]);
+        return;
+      }
+      playerCarGroup.visible = true;
+
+      const spec = VEHICLES.find(v => v.id === saveData.selectedCar) || VEHICLES[0];
+      const maxSpeedMs = spec.topSpeed / 3.6;
+      const gpInput = pollGamepad();
+
+      let nearStall = false;
+      for (const stall of superchargerStalls) {
+        if (Math.hypot(carState.x - stall.x, carState.z - stall.z) < 3.4 && Math.abs(carState.speed) < 0.9) {
+          nearStall = true;
+          break;
+        }
+      }
+      carState.isCharging = nearStall && carState.battery < 100;
+      const banner = document.getElementById('charging-banner');
+      if (carState.isCharging) {
+        banner.classList.remove('hidden');
+        carState.battery = Math.min(100, carState.battery + 3.8 * dt);
+        document.getElementById('charging-banner-pct').textContent = `${Math.round(carState.battery)}%`;
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      const manualGas = keys.w ? 1 : (gpInput ? gpInput.gas : 0);
+      const manualBrake = keys.s ? 1 : (gpInput ? gpInput.brake : 0);
+      const manualSteer = (keys.a ? 1 : 0) - (keys.d ? 1 : 0) + (gpInput ? gpInput.steer : 0);
+
+      if (manualGas > 0.1 || manualBrake > 0.1 || Math.abs(manualSteer) > 0.15) {
+        if (carState.autopilot) toggleAutopilot(false);
+      }
+
+      if (carState.autopilot && carState.battery > 0) {
+        const prof = FSD_PROFILES[saveData.fsdProfile] || FSD_PROFILES.standard;
+        const target = ROAD_LOOP[currentWaypointIdx];
+        const dx = target.x - carState.x;
+        const dz = target.z - carState.z;
+        if (Math.hypot(dx, dz) < 6) currentWaypointIdx = (currentWaypointIdx + 1) % ROAD_LOOP.length;
+
+        const desiredAngle = Math.atan2(dx, dz);
+        let diff = desiredAngle - carState.heading;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+
+        carState.steerAngle = THREE.MathUtils.clamp(diff * prof.steerGain, -0.55, 0.55);
+
+        let obstacleAhead = false;
+        aiCars.forEach(ai => {
+          if (ai.mesh.position.distanceTo(playerCarGroup.position) < prof.stopDist) obstacleAhead = true;
+        });
+
+        const baseApSpeedKmh = Math.min(spec.topSpeed * 0.85, saveData.apSpeed * prof.speedMult);
+        const targetApSpeed = obstacleAhead ? 0 : (baseApSpeedKmh / 3.6);
+        carState.speed += (targetApSpeed - carState.speed) * (saveData.fsdProfile === 'madmax' ? 4.2 : 2.6) * dt;
+      } else {
+        if (carState.battery <= 0.1) {
+          carState.speed *= 0.95;
+        } else if (manualGas > 0.05) {
+          carState.speed = Math.min(maxSpeedMs, carState.speed + spec.accel * 0.48 * manualGas * dt);
+        } else if (manualBrake > 0.05) {
+          carState.speed = Math.max(-maxSpeedMs * 0.35, carState.speed - spec.accel * 0.58 * manualBrake * dt);
+        } else {
+          carState.speed *= Math.pow(0.25, dt);
+          if (Math.abs(carState.speed) < 0.08) carState.speed = 0;
+        }
+
+        if (keys.space) carState.speed *= Math.pow(0.02, dt);
+        carState.steerAngle += (THREE.MathUtils.clamp(manualSteer, -1, 1) * 0.52 - carState.steerAngle) * 10 * dt;
+      }
+
+      if (Math.abs(carState.speed) > 0.05) {
+        const rev = carState.speed >= 0 ? 1 : -1;
+        carState.heading += carState.steerAngle * (Math.min(Math.abs(carState.speed), 20) / 14) * 1.9 * dt * rev;
+      }
+
+      carState.x += Math.sin(carState.heading) * carState.speed * dt;
+      carState.z += Math.cos(carState.heading) * carState.speed * dt;
+
+      // Jump Ramp in Gigafactory
+      if (Math.abs(carState.x - 65) < 7 && Math.abs(carState.z + 290) < 11 && carState.y <= 0.2) {
+        if (Math.abs(carState.speed) > 12) carState.vy = Math.abs(carState.speed) * 0.35;
+      }
+      if (carState.y > 0 || carState.vy > 0) {
+        carState.y += carState.vy * dt;
+        carState.vy -= 18 * dt;
+        if (carState.y <= 0) { carState.y = 0; carState.vy = 0; }
+      }
+
+      if (Math.abs(carState.speed) > 0.5 && !carState.isCharging) {
+        carState.battery = Math.max(0, carState.battery - (Math.abs(carState.speed) * 0.0042) * dt);
+      }
+
+      playerCarGroup.position.set(carState.x, carState.y, carState.z);
+      playerCarGroup.rotation.y = carState.heading;
+
+      if (steeringWheelMesh) steeringWheelMesh.rotation.z = -carState.steerAngle * 3.2;
+      wheels.forEach((w, idx) => {
+        w.rotation.x += carState.speed * dt * 2.5;
+        if (idx < 2) w.rotation.y = carState.steerAngle;
+      });
+
+      if (Math.abs(carState.speed) < 0.15) carState.gear = 'P';
+      else if (carState.speed > 0) carState.gear = 'D';
+      else carState.gear = 'R';
+
+      updateHUDTelemetry(spec);
+      updateMotorAudio(carState.speed * 3.6);
+    }
+
+    function updateHUDTelemetry(spec) {
+      const kmh = Math.round(Math.abs(carState.speed) * 3.6);
+      const pct = Math.round(carState.battery);
+      const rangeKm = Math.round((carState.battery / 100) * spec.range);
+
+      document.getElementById('hud-speed').textContent = kmh;
+      document.getElementById('hud-gear').textContent = carState.gear;
+      document.getElementById('hud-battery-pct').textContent = `${pct}%`;
+      document.getElementById('hud-range-km').textContent = `${rangeKm} km`;
+      document.getElementById('hud-battery-bar').style.width = `${pct}%`;
+
+      document.getElementById('os-speed').textContent = kmh;
+      document.getElementById('screen-batt').textContent = `🔋 ${pct}%`;
+      document.getElementById('nav-energy-detail').textContent = `${pct}% • ${rangeKm} km`;
+      document.getElementById('nav-energy-bar').style.width = `${pct}%`;
+
+      ['P', 'R', 'N', 'D'].forEach(g => {
+        const el = document.getElementById(`os-gear-${g}`);
+        el.className = g === carState.gear
+          ? 'px-2 py-0.5 rounded-lg font-black text-xs bg-white text-black'
+          : 'px-2 py-0.5 rounded-lg font-black text-xs text-zinc-500';
+      });
+
+      let zone = '🏙️ Ciudad Neon';
+      if (Math.hypot(carState.x + 38, carState.z) < 20) zone = '⚡ Supercharger V4';
+      else if (carState.z < -200) zone = '🏭 Gigafactory & Pista';
+      else if (carState.x < -170) zone = '🏖️ Autopista y Playa';
+      else if (Math.hypot(carState.x - 270, carState.z + 150) < 38) zone = '⛺ Zona Camper';
+      else if (carState.x > 170) zone = '🏜️ Desierto de Mojave';
+      document.getElementById('hud-zone-label').textContent = zone;
+    }
+
+    // =========================================================================
+    // 8. CAMERAS & WEBXR VR
+    // =========================================================================
+    function updateCamera() {
+      const spec = VEHICLES.find(v => v.id === saveData.selectedCar) || VEHICLES[0];
+      const isSemi = spec.type === 'semi';
+
+      if (cameraMode === 'interior') {
+        const eyeX = isSemi ? 0 : (spec.type === 'cybercab' ? 0.3 : 0.42);
+        const eyeY = isSemi ? 2.15 : 1.24;
+        const eyeZ = isSemi ? 1.25 : 0.14;
+
+        const localEye = new THREE.Vector3(eyeX, eyeY, eyeZ);
+        localEye.applyAxisAngle(new THREE.Vector3(0, 1, 0), carState.heading);
+        camera.position.set(carState.x + localEye.x, carState.y + localEye.y, carState.z + localEye.z);
+
+        const lookTarget = new THREE.Vector3(
+          eyeX - Math.sin(camYawOffset) * 4,
+          eyeY - 0.08 - camPitchOffset * 1.5,
+          6
+        );
+        lookTarget.applyAxisAngle(new THREE.Vector3(0, 1, 0), carState.heading);
+        camera.lookAt(carState.x + lookTarget.x, carState.y + lookTarget.y, carState.z + lookTarget.z);
+      } else {
+        const dist = isSemi ? 10.5 : 7.4;
+        const angle = carState.heading + Math.PI + camYawOffset;
+        const cx = carState.x + Math.sin(angle) * dist;
+        const cz = carState.z + Math.cos(angle) * dist;
+        const cy = carState.y + (isSemi ? 3.5 : 2.35) + camPitchOffset * 4;
+        camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.18);
+        camera.lookAt(carState.x, carState.y + 1.2, carState.z);
+      }
+    }
+
+    function toggleCameraView() {
+      cameraMode = cameraMode === 'interior' ? 'exterior' : 'interior';
+      camYawOffset = 0;
+      document.getElementById('hud-cam-label').textContent = cameraMode === 'interior' ? 'Interior' : 'Exterior';
+    }
+
+    async function enterVRMode() {
+      if (!navigator.xr) {
+        showToast('Tu navegador no soporta WebXR VR');
+        return;
+      }
+      try {
+        const supported = await navigator.xr.isSessionSupported('immersive-vr');
+        if (!supported) {
+          showToast('Conecta unas gafas VR compatibles con WebXR');
+          return;
+        }
+        renderer.xr.enabled = true;
+        const session = await navigator.xr.requestSession('immersive-vr');
+        renderer.xr.setSession(session);
+        cameraMode = 'interior';
+        showToast('🥽 Modo VR Activado en Cabina');
+      } catch (e) {
+        showToast('No se pudo iniciar sesión VR');
+      }
+    }
+
+    // =========================================================================
+    // 9. GROK / TESLA AI + MULTI-PROVIDER LLM API CONFIG
+    // =========================================================================
+    const PROVIDER_DEFAULT_MODELS = {
+      local: 'local-commands-v3',
+      openai: 'gpt-4o-mini',
+      gemini: 'gemini-2.0-flash',
+      groq: 'llama-3.3-70b-versatile',
+      deepseek: 'deepseek-chat',
+      openrouter: 'openai/gpt-4o-mini'
+    };
+
+    function syncAIConfigUI() {
+      const cfg = saveData.aiConfig;
+      document.getElementById('ai-provider-select').value = cfg.provider || 'local';
+      document.getElementById('ai-model-input').value = cfg.model || PROVIDER_DEFAULT_MODELS[cfg.provider || 'local'];
+      document.getElementById('ai-apikey-input').value = cfg.apiKey || '';
+      document.getElementById('ai-system-prompt').value = cfg.systemPrompt || '';
+      document.getElementById('ai-allow-actions').checked = cfg.allowActions !== false;
+      updateAIProviderBadge();
+    }
+
+    function onAIProviderChange() {
+      const prov = document.getElementById('ai-provider-select').value;
+      document.getElementById('ai-model-input').value = PROVIDER_DEFAULT_MODELS[prov] || '';
+      updateAIProviderBadge();
+    }
+
+    function updateAIProviderBadge() {
+      const cfg = saveData.aiConfig;
+      const badge = document.getElementById('ai-provider-badge');
+      if (!badge) return;
+      if (cfg.provider === 'local' || !cfg.apiKey) {
+        badge.textContent = `Modo Local (${cfg.provider.toUpperCase()})`;
+        badge.className = 'px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold';
+      } else {
+        badge.textContent = `API Activa: ${cfg.provider.toUpperCase()} (${cfg.model})`;
+        badge.className = 'px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold';
+      }
+    }
+
+    function toggleAIConfigPanel() {
+      document.getElementById('ai-config-panel').classList.toggle('hidden');
+    }
+
+    function saveAIConfig() {
+      saveData.aiConfig = {
+        provider: document.getElementById('ai-provider-select').value,
+        model: document.getElementById('ai-model-input').value.trim() || 'gpt-4o-mini',
+        apiKey: document.getElementById('ai-apikey-input').value.trim(),
+        systemPrompt: document.getElementById('ai-system-prompt').value.trim(),
+        allowActions: document.getElementById('ai-allow-actions').checked
+      };
+      persistSaveData();
+      updateAIProviderBadge();
+      showToast('Configuración de IA guardada');
+    }
+
+    function triggerVoiceAI() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const btn = document.getElementById('hud-voice-btn');
+      const banner = document.getElementById('ai-speech-banner');
+      const textEl = document.getElementById('ai-speech-text');
+
+      if (!SpeechRec) {
+        toggleInfotainment(true);
+        switchScreenTab('grok');
+        showToast('Escribe tu orden en Grok AI');
+        return;
+      }
+
+      const rec = new SpeechRec();
+      rec.lang = 'es-ES';
+      rec.interimResults = false;
+
+      btn.classList.add('voice-listening');
+      banner.classList.remove('hidden');
+      textEl.textContent = '🎙️ Escuchando comando en español...';
+
+      rec.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        processAICommand(transcript);
+      };
+      rec.onerror = () => {
+        textEl.textContent = 'No te escuché bien. Intenta de nuevo o escribe en Grok AI.';
+        setTimeout(() => banner.classList.add('hidden'), 2500);
+      };
+      rec.onend = () => btn.classList.remove('voice-listening');
+      rec.start();
+    }
+
+    function handleGrokTextSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('grok-text-input');
+      const val = input.value.trim();
+      if (!val) return;
+      input.value = '';
+      processAICommand(val);
+    }
+
+    function executeLocalVehicleActions(cmd) {
+      let matched = false;
+      let actionMsg = '';
+
+      // FSD profiles
+      if (cmd.includes('mad max')) {
+        setFSDProfile('madmax', true); toggleAutopilot(true);
+        matched = true; actionMsg = 'FSD Mad Max activado.';
+      } else if (cmd.includes('chill')) {
+        setFSDProfile('chill', true); toggleAutopilot(true);
+        matched = true; actionMsg = 'FSD Chill activado.';
+      } else if (cmd.includes('fsd estándar') || cmd.includes('fsd standard')) {
+        setFSDProfile('standard', true); toggleAutopilot(true);
+        matched = true; actionMsg = 'FSD Standard activado.';
+      } else if (cmd.includes('autopilot') || cmd.includes('piloto')) {
+        toggleAutopilot(true); matched = true; actionMsg = 'Autopilot FSD encendido.';
+      } else if (cmd.includes('desactiva') || cmd.includes('frena') || cmd.includes('detente')) {
+        toggleAutopilot(false); carState.speed = 0; matched = true; actionMsg = 'Autopilot detenido y vehículo frenado.';
+      }
+
+      // Sentry Mode
+      if (cmd.includes('sentry')) {
+        if (cmd.includes('apaga') || cmd.includes('desactiva') || cmd.includes('off')) {
+          saveData.sentryEnabled = false; persistSaveData(); updateSentryUI();
+          matched = true; actionMsg = 'Sentry Mode desactivado.';
+        } else {
+          saveData.sentryEnabled = true; persistSaveData(); updateSentryUI();
+          matched = true; actionMsg = 'Sentry Mode activado.';
+        }
+      }
+
+      // FM Radio commands
+      if (cmd.includes('apaga la radio') || cmd.includes('para la radio') || cmd.includes('radio off')) {
+        toggleFMRadio(false); matched = true; actionMsg = 'Radio FM apagada.';
+      } else if (cmd.includes('radio') || cmd.includes('fm') || cmd.includes('emisora') || cmd.includes('sintoniza')) {
+        const freqMatch = cmd.match(/(\d{2,3}\.\d)/);
+        if (freqMatch) {
+          const idx = FM_STATIONS.findIndex(s => s.freq.startsWith(freqMatch[1]));
+          if (idx >= 0) { tuneFMByIndex(idx); toggleFMRadio(true); matched = true; actionMsg = `Sintonizado ${FM_STATIONS[idx].freq} — ${FM_STATIONS[idx].name}.`; }
+        } else {
+          const wordIdx = FM_STATIONS.findIndex(s => cmd.includes(s.name.toLowerCase().split(' ')[0]) || cmd.includes(s.genre.toLowerCase().split('/')[0].trim()));
+          if (wordIdx >= 0) {
+            tuneFMByIndex(wordIdx); toggleFMRadio(true); matched = true; actionMsg = `Reproduciendo ${FM_STATIONS[wordIdx].name} (${FM_STATIONS[wordIdx].freq}).`;
+          } else if (!fmPlaying) {
+            toggleFMRadio(true); matched = true; actionMsg = `Radio FM encendida en ${FM_STATIONS[saveData.fmIndex].freq}.`;
+          }
+        }
+      }
+
+      // Camera & Doors & Horn
+      if (cmd.includes('exterior') || cmd.includes('fuera')) {
+        cameraMode = 'exterior'; document.getElementById('hud-cam-label').textContent = 'Exterior'; matched = true; actionMsg = 'Cámara exterior activada.';
+      } else if (cmd.includes('interior') || cmd.includes('cabina')) {
+        cameraMode = 'interior'; document.getElementById('hud-cam-label').textContent = 'Interior'; matched = true; actionMsg = 'Cámara interior activada.';
+      } else if (cmd.includes('vr') || cmd.includes('realidad virtual')) {
+        enterVRMode(); matched = true; actionMsg = 'Solicitando modo VR.';
+      } else if (cmd.includes('alas') || cmd.includes('puertas')) {
+        toggleDoorsAction(); matched = true; actionMsg = 'Puertas / Alas alternadas.';
+      } else if (cmd.includes('claxon') || cmd.includes('bocina')) {
+        playHorn(); matched = true; actionMsg = 'Claxon activado.';
+      }
+
+      // 6 Biomes Teleport
+      if (cmd.includes('playa') || cmd.includes('mar')) { teleportTo('beach'); matched = true; actionMsg = 'Viajando a Autopista y Playa.'; }
+      else if (cmd.includes('gigafactory') || cmd.includes('pista') || cmd.includes('rampa')) { teleportTo('gigafactory'); matched = true; actionMsg = 'Viajando a Gigafactory & Pista.'; }
+      else if (cmd.includes('supercharger') || cmd.includes('cargar') || cmd.includes('carga')) { teleportTo('supercharger'); matched = true; actionMsg = 'Viajando a Supercharger V4.'; }
+      else if (cmd.includes('desierto')) { teleportTo('desert'); matched = true; actionMsg = 'Viajando al Desierto de Mojave.'; }
+      else if (cmd.includes('camper') || cmd.includes('fogata')) { teleportTo('camper'); matched = true; actionMsg = 'Modo Camper y Fogata activado.'; }
+      else if (cmd.includes('ciudad')) { teleportTo('city'); matched = true; actionMsg = 'Viajando a Ciudad Neon.'; }
+
+      // Toybox & Passenger
+      if (cmd.includes('light show') || cmd.includes('luces de fiesta')) { if (!lightShowActive) toggleLightShow(); matched = true; actionMsg = 'Tesla Light Show activado.'; }
+      if (cmd.includes('santa') || cmd.includes('nieve')) { if (!santaModeActive) toggleSantaMode(); matched = true; actionMsg = 'Modo Santa y nieve activado.'; }
+      if (cmd.includes('bajarme') || cmd.includes('salir del auto')) { exitRideAlong(); matched = true; actionMsg = 'Bajaste del vehículo.'; }
+      if (cmd.includes('súbeme') || cmd.includes('subirme') || cmd.includes('pasajero')) {
+        const peerIds = Object.keys(remotePlayers);
+        if (peerIds.length > 0) { enterRideAlong(peerIds[0]); matched = true; actionMsg = `Subiéndote al auto de ${peerIds[0]}.`; }
+      }
+
+      return { matched, actionMsg };
+    }
+
+    async function queryExternalLLM(userPrompt) {
+      const cfg = saveData.aiConfig;
+      if (!cfg.apiKey || cfg.provider === 'local') return null;
+
+      const contextNote = `Estado actual: batería ${Math.round(carState.battery)}%, velocidad ${Math.round(Math.abs(carState.speed) * 3.6)} km/h, FSD ${saveData.fsdProfile}, Sentry ${saveData.sentryEnabled ? 'ON' : 'OFF'}, FM ${FM_STATIONS[saveData.fmIndex].freq}, coins ${saveData.coins}.`;
+
+      try {
+        if (cfg.provider === 'gemini') {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `${cfg.systemPrompt}\n${contextNote}\nUsuario: ${userPrompt}` }] }]
+            })
+          });
+          const data = await res.json();
+          return data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
+        }
+
+        const endpoints = {
+          openai: 'https://api.openai.com/v1/chat/completions',
+          groq: 'https://api.groq.com/openai/v1/chat/completions',
+          deepseek: 'https://api.deepseek.com/chat/completions',
+          openrouter: 'https://openrouter.ai/api/v1/chat/completions'
+        };
+        const endpoint = endpoints[cfg.provider] || endpoints.openai;
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${cfg.apiKey}`
+          },
+          body: JSON.stringify({
+            model: cfg.model,
+            messages: [
+              { role: 'system', content: `${cfg.systemPrompt} ${contextNote}` },
+              { role: 'user', content: userPrompt }
+            ],
+            max_tokens: 180
+          })
+        });
+        const data = await res.json();
+        return data?.choices?.[0]?.message?.content || null;
+      } catch (err) {
+        return `Error conectando con ${cfg.provider.toUpperCase()}: ${err.message}`;
+      }
+    }
+
+    async function processAICommand(rawText) {
+      const cmd = rawText.toLowerCase();
+      const actionRes = saveData.aiConfig.allowActions ? executeLocalVehicleActions(cmd) : { matched: false, actionMsg: '' };
+
+      let reply = actionRes.actionMsg;
+      if (cmd.includes('batería') || cmd.includes('autonomía')) {
+        reply = `Tienes ${Math.round(carState.battery)}% de batería y ${saveData.coins} coins.`;
+      }
+
+      const llmReply = await queryExternalLLM(rawText);
+      if (llmReply) {
+        reply = reply ? `${reply} ${llmReply}` : llmReply;
+      } else if (!reply) {
+        reply = `Entendido: "${rawText}". Batería al ${Math.round(carState.battery)}%, FSD en ${FSD_PROFILES[saveData.fsdProfile].label} y radio en ${FM_STATIONS[saveData.fmIndex].freq}.`;
+      }
+
+      const banner = document.getElementById('ai-speech-banner');
+      document.getElementById('ai-speech-text').textContent = reply;
+      banner.classList.remove('hidden');
+      clearTimeout(window._aiBannerTimer);
+      window._aiBannerTimer = setTimeout(() => banner.classList.add('hidden'), 5000);
+
+      const history = document.getElementById('grok-chat-history');
+      if (history) {
+        history.innerHTML += `
+          <div class="p-2 rounded-xl bg-white/10 text-white text-right"><b>Tú:</b> ${escapeHtml(rawText)}</div>
+          <div class="p-2 rounded-xl bg-sky-500/15 border border-sky-400/20 text-sky-200"><b>Grok AI:</b> ${escapeHtml(reply)}</div>
+        `;
+        history.scrollTop = history.scrollHeight;
+      }
+
+      if ('speechSynthesis' in window && saveData.volume > 0) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(reply);
+        utter.lang = 'es-ES';
+        utter.volume = saveData.volume;
+        window.speechSynthesis.speak(utter);
+      }
+    }
+
+    // =========================================================================
+    // 10. TOYBOX, TESLA OS TABS & 4 ARCADE MINI-GAMES
+    // =========================================================================
+    function toggleLightShow() {
+      lightShowActive = !lightShowActive;
+      document.getElementById('btn-lightshow').classList.toggle('ring-2', lightShowActive);
+      showToast(lightShowActive ? '🪩 Light Show Activado' : 'Light Show Detenido');
+      if (lightShowActive && !fmPlaying) toggleFMRadio(true);
+    }
+
+    function toggleSantaMode() {
+      santaModeActive = !santaModeActive;
+      if (snowParticles) snowParticles.visible = santaModeActive;
+      document.getElementById('btn-santamode').classList.toggle('ring-2', santaModeActive);
+      showToast(santaModeActive ? '🎅 Modo Santa Activado' : 'Modo Santa Desactivado');
+    }
+
+    function openSketchpad() {
+      const box = document.getElementById('sketchpad-box');
+      box.classList.toggle('hidden');
+      const canvas = document.getElementById('sketchpad-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      let drawing = false;
+      canvas.onpointerdown = (e) => { drawing = true; ctx.beginPath(); ctx.moveTo(e.offsetX, e.offsetY); };
+      canvas.onpointermove = (e) => { if (!drawing) return; ctx.lineTo(e.offsetX, e.offsetY); ctx.stroke(); };
+      canvas.onpointerup = () => { drawing = false; };
+    }
+
+    function clearSketchpad() {
+      const canvas = document.getElementById('sketchpad-canvas');
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    let isInfotainmentOpen = false;
+    let activeScreenTab = 'nav';
+    let ytWatchSeconds = 0;
+
+    function toggleInfotainment(open) {
+      isInfotainmentOpen = typeof open === 'boolean' ? open : !isInfotainmentOpen;
+      const modal = document.getElementById('infotainment-modal');
+      if (isInfotainmentOpen) {
+        modal.classList.remove('hidden');
+        renderFMStationsGrid();
+        renderAppStore();
+      } else {
+        modal.classList.add('hidden');
+        closeMiniGame();
+      }
+    }
+
+    function switchScreenTab(tabName) {
+      activeScreenTab = tabName;
+      document.querySelectorAll('.screen-tab').forEach(t => t.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+      carState.camperMode = (tabName === 'camper');
+      if (tabName === 'radio') renderFMStationsGrid();
+    }
+
+    function teleportTo(dest) {
+      exitRideAlong(true);
+      carState.speed = 0; carState.vy = 0; carState.y = 0;
+      toggleAutopilot(false);
+      if (dest === 'city') { carState.x = 0; carState.z = 25; carState.heading = 0; }
+      if (dest === 'supercharger') { carState.x = -38; carState.z = -1; carState.heading = Math.PI; }
+      if (dest === 'beach') { carState.x = -205; carState.z = 0; carState.heading = 0; }
+      if (dest === 'desert') { carState.x = 250; carState.z = 0; carState.heading = Math.PI / 2; }
+      if (dest === 'gigafactory') { carState.x = 65; carState.z = -240; carState.heading = Math.PI; }
+      if (dest === 'camper') {
+        carState.x = 266; carState.z = -142; carState.heading = 0.5;
+        toggleInfotainment(true);
+        switchScreenTab('camper');
+      }
+    }
+
+    function toggleAutopilot(forceState) {
+      carState.autopilot = typeof forceState === 'boolean' ? forceState : !carState.autopilot;
+      const dot = document.getElementById('hud-ap-dot');
+      const btn = document.getElementById('hud-autopilot-btn');
+      const osBtn = document.getElementById('os-ap-btn');
+      if (carState.autopilot) {
+        dot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-ping';
+        btn.classList.add('border-sky-400', 'text-sky-300', 'bg-sky-500/20');
+        osBtn.classList.add('border-sky-400', 'text-sky-300', 'bg-sky-500/20');
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-zinc-400';
+        btn.classList.remove('border-sky-400', 'text-sky-300', 'bg-sky-500/20');
+        osBtn.classList.remove('border-sky-400', 'text-sky-300', 'bg-sky-500/20');
+      }
+    }
+
+    function toggleHeadlights() {
+      headlightsOn = !headlightsOn;
+      headlights.forEach(h => h.visible = headlightsOn);
+      document.getElementById('os-lights-btn').innerHTML = `<span>💡</span> <span>Faros: ${headlightsOn ? 'ON' : 'OFF'}</span>`;
+    }
+
+    function setYouTubeVideo(videoId) {
+      document.getElementById('youtube-nocookie-iframe').src =
+        `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&enablejsapi=1&rel=0`;
+    }
+
+    function loadCustomYouTube() {
+      const raw = document.getElementById('yt-url-input').value.trim();
+      if (!raw) return;
+      const match = raw.match(/(?:v=|youtu\.be\/|embed\/)([a-zA-Z0-9_-]{11})/);
+      setYouTubeVideo(match ? match[1] : raw);
+    }
+
+    function renderAppStore() {
+      const grid = document.getElementById('app-store-grid');
+      grid.classList.remove('hidden');
+      document.getElementById('minigame-container').classList.add('hidden');
+      document.getElementById('arcade-back-btn').classList.add('hidden');
+      grid.innerHTML = '';
+
+      STORE_APPS.forEach(app => {
+        const div = document.createElement('div');
+        div.className = 'p-3.5 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between gap-3';
+        div.innerHTML = `
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">${app.icon}</span>
+            <div>
+              <div class="text-sm font-bold text-white">${app.name}</div>
+              <div class="text-[11px] text-zinc-400">${app.desc}</div>
+            </div>
+          </div>
+          <button onclick="openArcadeApp('${app.id}')" class="shrink-0 px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white">Jugar</button>
+        `;
+        grid.appendChild(div);
+      });
+    }
+
+    let activeGameLoop = null;
+    function openArcadeApp(appId) {
+      document.getElementById('app-store-grid').classList.add('hidden');
+      document.getElementById('minigame-container').classList.remove('hidden');
+      document.getElementById('arcade-back-btn').classList.remove('hidden');
+
+      const canvas = document.getElementById('minigame-canvas');
+      const ctx = canvas.getContext('2d');
+      clearInterval(activeGameLoop);
+      if (window._miniGameKey) window.removeEventListener('keydown', window._miniGameKey);
+      canvas.onclick = null;
+      canvas.onpointerdown = null;
+      canvas.onpointerup = null;
+
+      if (appId === 'cyberflappy') {
+        document.getElementById('minigame-title').textContent = '🛸 CyberFlappy';
+        document.getElementById('minigame-hint').textContent = 'Haz clic dentro del juego para volar';
+        let y = 110, vy = 0, score = 0, pipes = [{ x: 480, gapY: 95 }];
+        canvas.onclick = () => { vy = -5.2; };
+        activeGameLoop = setInterval(() => {
+          vy += 0.32; y += vy;
+          ctx.fillStyle = '#090d16'; ctx.fillRect(0, 0, 480, 240);
+          pipes.forEach(p => {
+            p.x -= 3.2;
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(p.x, 0, 32, p.gapY - 38);
+            ctx.fillRect(p.x, p.gapY + 38, 32, 240);
+            if (Math.abs(p.x - 80) < 2) { score++; document.getElementById('minigame-score').textContent = `Puntos: ${score}`; }
+            if (104 > p.x && 80 < p.x + 32 && (y < p.gapY - 38 || y + 14 > p.gapY + 38)) {
+              y = 110; vy = 0; score = 0; pipes = [{ x: 480, gapY: 100 }];
+            }
+          });
+          if (pipes[pipes.length - 1].x < 270) pipes.push({ x: 480, gapY: 55 + Math.random() * 120 });
+          if (y > 230 || y < 0) { y = 110; vy = 0; score = 0; }
+          ctx.fillStyle = '#cbd5e1'; ctx.fillRect(80, y, 26, 14);
+        }, 25);
+      } else if (appId === 'neonsnake') {
+        document.getElementById('minigame-title').textContent = '🐍 Neon Snake EV';
+        document.getElementById('minigame-hint').textContent = 'Usa las flechas del teclado para moverte';
+        let snake = [{ x: 10, y: 6 }], dir = { x: 1, y: 0 }, food = { x: 16, y: 6 }, score = 0;
+        window._miniGameKey = (e) => {
+          if (e.key === 'ArrowUp' && dir.y === 0) dir = { x: 0, y: -1 };
+          if (e.key === 'ArrowDown' && dir.y === 0) dir = { x: 0, y: 1 };
+          if (e.key === 'ArrowLeft' && dir.x === 0) dir = { x: -1, y: 0 };
+          if (e.key === 'ArrowRight' && dir.x === 0) dir = { x: 1, y: 0 };
+        };
+        window.addEventListener('keydown', window._miniGameKey);
+        activeGameLoop = setInterval(() => {
+          const head = { x: (snake[0].x + dir.x + 24) % 24, y: (snake[0].y + dir.y + 12) % 12 };
+          snake.unshift(head);
+          if (head.x === food.x && head.y === food.y) {
+            score += 10; document.getElementById('minigame-score').textContent = `Puntos: ${score}`;
+            food = { x: Math.floor(Math.random() * 24), y: Math.floor(Math.random() * 12) };
+          } else snake.pop();
+          ctx.fillStyle = '#090d16'; ctx.fillRect(0, 0, 480, 240);
+          ctx.fillStyle = '#10b981'; ctx.fillRect(food.x * 20 + 2, food.y * 20 + 2, 16, 16);
+          ctx.fillStyle = '#38bdf8'; snake.forEach(s => ctx.fillRect(s.x * 20 + 1, s.y * 20 + 1, 18, 18));
+        }, 110);
+      } else if (appId === 'falconlander') {
+        document.getElementById('minigame-title').textContent = '🚀 SpaceX Falcon Lander';
+        document.getElementById('minigame-hint').textContent = 'Mantén clic dentro del juego para encender propulsores y aterrizar suave';
+        let rx = 240, ry = 30, vy = 0, thrust = false, score = 0;
+        canvas.onpointerdown = () => thrust = true;
+        canvas.onpointerup = () => thrust = false;
+        activeGameLoop = setInterval(() => {
+          vy += thrust ? -0.18 : 0.09;
+          ry += vy;
+          ctx.fillStyle = '#050811'; ctx.fillRect(0, 0, 480, 240);
+          ctx.fillStyle = '#334155'; ctx.fillRect(190, 222, 100, 12);
+          ctx.fillStyle = '#facc15'; ctx.fillRect(235, 222, 10, 12);
+          ctx.fillStyle = '#f8fafc'; ctx.fillRect(rx - 6, ry, 12, 34);
+          if (thrust) {
+            ctx.fillStyle = '#f97316'; ctx.fillRect(rx - 4, ry + 34, 8, 12);
+          }
+          if (ry + 34 >= 222) {
+            if (vy < 2.2) {
+              score += 50; showToast('🚀 ¡Aterrizaje perfecto en Drone Ship!');
+            } else {
+              score = 0; showToast('💥 Impacto fuerte, intenta aterrizar más suave');
+            }
+            document.getElementById('minigame-score').textContent = `Puntos: ${score}`;
+            ry = 25; vy = 0;
+          }
+        }, 25);
+      } else if (appId === 'neondodger') {
+        document.getElementById('minigame-title').textContent = '🏎️ Neon Dodger EV';
+        document.getElementById('minigame-hint').textContent = 'Usa Flechas Izquierda/Derecha o haz clic en cada lado para esquivar';
+        const lanes = [120, 225, 330];
+        let laneIdx = 1, score = 0;
+        let blocks = [{ lane: 0, y: -20 }, { lane: 2, y: -130 }];
+        window._miniGameKey = (e) => {
+          if (e.key === 'ArrowLeft') laneIdx = Math.max(0, laneIdx - 1);
+          if (e.key === 'ArrowRight') laneIdx = Math.min(2, laneIdx + 1);
+        };
+        window.addEventListener('keydown', window._miniGameKey);
+        canvas.onclick = (e) => {
+          const rect = canvas.getBoundingClientRect();
+          const clickX = ((e.clientX - rect.left) / rect.width) * 480;
+          if (clickX < 240) laneIdx = Math.max(0, laneIdx - 1);
+          else laneIdx = Math.min(2, laneIdx + 1);
+        };
+        activeGameLoop = setInterval(() => {
+          ctx.fillStyle = '#070b14'; ctx.fillRect(0, 0, 480, 240);
+          ctx.fillStyle = '#111827'; ctx.fillRect(85, 0, 310, 240);
+          ctx.strokeStyle = '#38bdf8'; ctx.setLineDash([8, 8]);
+          ctx.beginPath(); ctx.moveTo(188, 0); ctx.lineTo(188, 240); ctx.moveTo(292, 0); ctx.lineTo(292, 240); ctx.stroke();
+          ctx.setLineDash([]);
+
+          blocks.forEach(b => {
+            b.y += 4.6;
+            ctx.fillStyle = '#f43f5e';
+            ctx.fillRect(lanes[b.lane], b.y, 34, 22);
+            if (b.y > 175 && b.y < 222 && b.lane === laneIdx) {
+              score = 0; b.y = -20; document.getElementById('minigame-score').textContent = 'Puntos: 0';
+            }
+            if (b.y > 245) {
+              b.y = -25;
+              b.lane = Math.floor(Math.random() * 3);
+              score += 10;
+              document.getElementById('minigame-score').textContent = `Puntos: ${score}`;
+            }
+          });
+
+          ctx.fillStyle = '#10b981';
+          ctx.fillRect(lanes[laneIdx], 192, 34, 24);
+        }, 25);
+      }
+    }
+
+    function closeMiniGame() {
+      clearInterval(activeGameLoop);
+      if (window._miniGameKey) window.removeEventListener('keydown', window._miniGameKey);
+      document.getElementById('minigame-container').classList.add('hidden');
+      document.getElementById('arcade-back-btn').classList.add('hidden');
+      document.getElementById('app-store-grid').classList.remove('hidden');
+    }
+
+    function animateScreenCanvases() {
+      if (!isInfotainmentOpen) return;
+
+      const fsd = document.getElementById('fsd-radar-canvas');
+      if (fsd) {
+        const ctx = fsd.getContext('2d');
+        const w = fsd.width = fsd.clientWidth || 260;
+        const h = fsd.height = fsd.clientHeight || 160;
+        ctx.clearRect(0, 0, w, h);
+        ctx.strokeStyle = carState.autopilot ? '#38bdf8' : 'rgba(148,163,184,0.45)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.25, h); ctx.lineTo(w * 0.42, h * 0.15);
+        ctx.moveTo(w * 0.75, h); ctx.lineTo(w * 0.58, h * 0.15);
+        ctx.stroke();
+
+        // Nearby obstacle blip on radar
+        if (carState.nearestObstacleDist < 45) {
+          const blipY = Math.max(18, Math.min(h * 0.55, (carState.nearestObstacleDist / 45) * (h * 0.55)));
+          ctx.fillStyle = carState.nearestObstacleDist < 15 ? '#ef4444' : '#facc15';
+          ctx.beginPath();
+          ctx.arc(w * 0.5, blipY, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(w * 0.5 - 12, h * 0.62, 24, 42);
+      }
+
+      if (activeScreenTab === 'camper') {
+        const cc = document.getElementById('campfire-canvas');
+        if (cc) {
+          const ctx = cc.getContext('2d');
+          const w = cc.width = cc.clientWidth || 500;
+          const h = cc.height = cc.clientHeight || 220;
+          ctx.clearRect(0, 0, w, h);
+          ctx.fillStyle = '#451a03';
+          ctx.fillRect(w / 2 - 45, h - 30, 90, 12);
+          const t = Date.now() * 0.008;
+          for (let i = 0; i < 14; i++) {
+            const fx = w / 2 + Math.sin(t + i) * (18 - i);
+            const fy = h - 36 - i * 8;
+            ctx.beginPath();
+            ctx.arc(fx, fy, Math.max(4, 28 - i * 1.6), 0, Math.PI * 2);
+            ctx.fillStyle = i < 6 ? 'rgba(239, 68, 68, 0.55)' : 'rgba(251, 191, 36, 0.65)';
+            ctx.fill();
+          }
+        }
+      }
+
+      if (activeScreenTab === 'camera') {
+        const rc = document.getElementById('rear-cam-canvas');
+        if (rc) {
+          const ctx = rc.getContext('2d');
+          ctx.fillStyle = '#090d16'; ctx.fillRect(0, 0, 440, 175);
+          ctx.strokeStyle = saveData.sentryEnabled ? '#10b981' : '#64748b';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(100, 175); ctx.lineTo(155, 65);
+          ctx.moveTo(340, 175); ctx.lineTo(285, 65);
+          ctx.stroke();
+          ctx.fillStyle = saveData.sentryEnabled ? '#ef4444' : '#94a3b8';
+          ctx.font = 'bold 12px Inter';
+          ctx.fillText(saveData.sentryEnabled ? '● SENTRY 360° ACTIVO' : 'SENTRY EN PAUSA', 120, 28);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 11. COINS ECONOMY (+5/MIN WEB, +10/MIN YOUTUBE)
+    // =========================================================================
+    let activeWebSeconds = 0;
+    setInterval(() => {
+      document.getElementById('screen-clock').textContent =
+        new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      if (!document.hidden) {
+        activeWebSeconds++;
+        document.getElementById('hud-coin-timer-bar').style.width = `${(activeWebSeconds / 60) * 100}%`;
+        if (activeWebSeconds >= 60) {
+          activeWebSeconds = 0;
+          addCoins(5, '1 min activo en la web');
+        }
+      }
+
+      if (isInfotainmentOpen && activeScreenTab === 'youtube' && !document.hidden) {
+        ytWatchSeconds++;
+        document.getElementById('yt-watch-seconds').textContent = ytWatchSeconds;
+        document.getElementById('yt-watch-bar').style.width = `${(ytWatchSeconds / 60) * 100}%`;
+        if (ytWatchSeconds >= 60) {
+          ytWatchSeconds = 0;
+          addCoins(10, '1 min viendo YouTube');
+        }
+      }
+    }, 1000);
+
+    // =========================================================================
+    // 12. P2P MULTIPLAYER (3 GLOBAL SERVERS + RIDE-ALONG + BETA VOICE CALLS)
+    // =========================================================================
+    const P2P_SERVERS = {
+      'global-1': { label: 'Servidor Global 1', config: undefined },
+      'global-2': { label: 'Servidor Global 2', config: { host: '0.peerjs.com', port: 443, path: '/', secure: true } },
+      'global-3': { label: 'Servidor Global 3', config: { host: '0.peerjs.com', port: 443, path: '/', secure: true } }
+    };
+
+    let peer = null, connections = {}, remotePlayers = {};
+    let rideAlongPeerId = null;
+    let activeVoiceCall = null, localVoiceStream = null, micMuted = false;
+
+    function switchP2PServer(serverKey) {
+      if (!P2P_SERVERS[serverKey]) return;
+      saveData.p2pServer = serverKey;
+      persistSaveData();
+      document.getElementById('p2p-active-server-label').textContent = P2P_SERVERS[serverKey].label;
+      reconnectPeerWithCurrentServer();
+    }
+
+    function reconnectPeerWithCurrentServer() {
+      if (peer) {
+        try { peer.destroy(); } catch (e) {}
+        peer = null;
+      }
+      connections = {};
+      Object.keys(remotePlayers).forEach(k => {
+        scene.remove(remotePlayers[k].mesh);
+        delete remotePlayers[k];
+      });
+      if (rideAlongPeerId) exitRideAlong(true);
+      updatePeerCounters();
+      initPeerJS();
+      showToast(`Conectando a ${P2P_SERVERS[saveData.p2pServer].label}...`);
+    }
+
+    function initPeerJS() {
+      if (peer) return;
+      const srv = P2P_SERVERS[saveData.p2pServer] || P2P_SERVERS['global-1'];
+      const prefix = saveData.p2pServer === 'global-2' ? 'US-' : saveData.p2pServer === 'global-3' ? 'EU-' : 'EV-';
+      const code = prefix + Math.random().toString(36).substring(2, 7).toUpperCase();
+      document.getElementById('p2p-active-server-label').textContent = srv.label;
+
+      try {
+        peer = srv.config ? new Peer(code, srv.config) : new Peer(code);
+        peer.on('open', id => {
+          document.getElementById('my-peer-id').value = id;
+          document.getElementById('p2p-status-badge').textContent = 'En Línea';
+          document.getElementById('chat-room-badge').textContent = id;
+        });
+        peer.on('connection', conn => setupPeerConnection(conn));
+        peer.on('call', call => {
+          navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+            .then(stream => {
+              localVoiceStream = stream;
+              activeVoiceCall = call;
+              call.answer(stream);
+              bindVoiceCallEvents(call, call.peer);
+              showToast(`📞 Llamada entrante de ${call.peer}`);
+            })
+            .catch(() => showToast('Permiso de micrófono denegado para llamada'));
+        });
+        peer.on('error', () => {
+          document.getElementById('p2p-status-badge').textContent = 'Modo Local';
+        });
+      } catch (e) {}
+    }
+
+    function connectToPeer() {
+      const target = document.getElementById('join-peer-id').value.trim();
+      if (!target || !peer || target === peer.id) return;
+      setupPeerConnection(peer.connect(target));
+      showToast(`Conectando a ${target}...`);
+    }
+
+    function setupPeerConnection(conn) {
+      conn.on('open', () => {
+        connections[conn.peer] = conn;
+        updatePeerCounters();
+        appendChatMessage('Sistema', `${conn.peer} entró a la sala.`, 'text-emerald-400');
+      });
+      conn.on('data', data => {
+        if (data.type === 'state') updateRemotePlayerMesh(conn.peer, data);
+        if (data.type === 'chat') appendChatMessage(data.sender, data.text, 'text-sky-300');
+      });
+      conn.on('close', () => {
+        delete connections[conn.peer];
+        if (remotePlayers[conn.peer]) { scene.remove(remotePlayers[conn.peer].mesh); delete remotePlayers[conn.peer]; }
+        if (rideAlongPeerId === conn.peer) exitRideAlong();
+        updatePeerCounters();
+      });
+    }
+
+    function broadcastPeerState() {
+      const ids = Object.keys(connections);
+      if (ids.length === 0) return;
+      const payload = {
+        type: 'state',
+        name: saveData.playerName,
+        carId: saveData.selectedCar,
+        x: carState.x, y: carState.y, z: carState.z, heading: carState.heading
+      };
+      ids.forEach(id => { if (connections[id].open) connections[id].send(payload); });
+    }
+
+    function updateRemotePlayerMesh(peerId, data) {
+      if (!remotePlayers[peerId]) {
+        const spec = VEHICLES.find(v => v.id === data.carId) || VEHICLES[0];
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(2.1, 1.3, 4.6),
+          new THREE.MeshStandardMaterial({ color: spec.color })
+        );
+        scene.add(mesh);
+        remotePlayers[peerId] = { mesh, name: data.name || peerId };
+        renderConnectedPeersList();
+      }
+      remotePlayers[peerId].name = data.name || peerId;
+      remotePlayers[peerId].mesh.position.set(data.x, (data.y || 0) + 0.7, data.z);
+      remotePlayers[peerId].mesh.rotation.y = data.heading;
+    }
+
+    function enterRideAlong(peerId) {
+      if (!remotePlayers[peerId]) {
+        showToast('Aún no se ha recibido posición de ese vehículo');
+        return;
+      }
+      rideAlongPeerId = peerId;
+      cameraMode = 'interior';
+      document.getElementById('hud-cam-label').textContent = 'Interior';
+      document.getElementById('ride-along-target-name').textContent = remotePlayers[peerId].name || peerId;
+      document.getElementById('ride-along-banner').classList.remove('hidden');
+      toggleMultiplayerModal(false);
+      showToast(`🧳 Te subiste al auto de ${remotePlayers[peerId].name || peerId}`);
+    }
+
+    function exitRideAlong(silent = false) {
+      rideAlongPeerId = null;
+      playerCarGroup.visible = true;
+      document.getElementById('ride-along-banner').classList.add('hidden');
+      if (!silent) showToast('Bajaste del vehículo');
+    }
+
+    function startBetaVoiceCall(preselectedPeerId) {
+      const targetId = preselectedPeerId || document.getElementById('call-target-peer').value.trim();
+      if (!targetId || !peer) {
+        showToast('Ingresa un Peer ID válido para llamar');
+        return;
+      }
+      document.getElementById('call-target-peer').value = targetId;
+      document.getElementById('call-status-badge').textContent = `Llamando a ${targetId}...`;
+
+      navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+        .then(stream => {
+          localVoiceStream = stream;
+          const call = peer.call(targetId, stream);
+          activeVoiceCall = call;
+          bindVoiceCallEvents(call, targetId);
+        })
+        .catch(() => {
+          document.getElementById('call-status-badge').textContent = 'Sin permiso de mic';
+          showToast('No se pudo acceder al micrófono');
+        });
+    }
+
+    function bindVoiceCallEvents(call, peerLabel) {
+      call.on('stream', remoteStream => {
+        const audioEl = document.getElementById('remote-call-audio');
+        audioEl.srcObject = remoteStream;
+        audioEl.play().catch(() => {});
+        document.getElementById('call-status-badge').textContent = `🟢 En llamada con ${peerLabel}`;
+      });
+      call.on('close', () => {
+        document.getElementById('call-status-badge').textContent = 'Llamada finalizada';
+      });
+    }
+
+    function toggleMuteVoiceCall() {
+      micMuted = !micMuted;
+      if (localVoiceStream) {
+        localVoiceStream.getAudioTracks().forEach(t => t.enabled = !micMuted);
+      }
+      document.getElementById('mute-call-btn').textContent = micMuted ? '🔇 Micrófono: Silenciado' : '🎤 Micrófono: Activo';
+    }
+
+    function hangupVoiceCall() {
+      if (activeVoiceCall) {
+        try { activeVoiceCall.close(); } catch (e) {}
+        activeVoiceCall = null;
+      }
+      if (localVoiceStream) {
+        localVoiceStream.getTracks().forEach(t => t.stop());
+        localVoiceStream = null;
+      }
+      document.getElementById('call-status-badge').textContent = 'Estado: Colgado';
+    }
+
+    function renderConnectedPeersList() {
+      const list = document.getElementById('connected-peers-list');
+      if (!list) return;
+      const ids = Object.keys(connections);
+      if (ids.length === 0) {
+        list.innerHTML = '<div class="p-2.5 rounded-xl bg-white/5 text-zinc-400 italic">No hay otros jugadores conectados aún.</div>';
+        return;
+      }
+      list.innerHTML = '';
+      ids.forEach(pid => {
+        const pName = remotePlayers[pid]?.name || pid;
+        const row = document.createElement('div');
+        row.className = 'p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-2';
+        row.innerHTML = `
+          <div>
+            <div class="font-bold text-white">${escapeHtml(pName)}</div>
+            <div class="text-[10px] font-mono text-sky-400">${escapeHtml(pid)}</div>
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="enterRideAlong('${pid}')" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold">🚗 Subirse</button>
+            <button onclick="toggleMultiplayerModal(false); toggleInfotainment(true); switchScreenTab('phone'); startBetaVoiceCall('${pid}');" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">📞</button>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function updatePeerCounters() {
+      const n = 1 + Object.keys(connections).length;
+      document.getElementById('hud-peer-count').textContent = n;
+      document.getElementById('modal-peer-count').textContent = n;
+      renderConnectedPeersList();
+    }
+
+    function setRoomVisibility(mode) {
+      document.getElementById('vis-private-btn').className = mode === 'private' ? 'px-3 py-1 rounded-lg bg-white/15 text-white font-semibold' : 'px-3 py-1 rounded-lg text-zinc-400 font-semibold';
+      document.getElementById('vis-public-btn').className = mode === 'public' ? 'px-3 py-1 rounded-lg bg-emerald-600 text-white font-semibold' : 'px-3 py-1 rounded-lg text-zinc-400 font-semibold';
+      showToast(mode === 'public' ? 'Sala Pública activada' : 'Sala Privada por código');
+    }
+
+    function copyPeerId() {
+      const el = document.getElementById('my-peer-id');
+      el.select(); document.execCommand('copy');
+      showToast('Código copiado');
+    }
+
+    function sendChatMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      appendChatMessage(saveData.playerName, text, 'text-white');
+      Object.values(connections).forEach(c => {
+        if (c.open) c.send({ type: 'chat', sender: saveData.playerName, text });
+      });
+    }
+
+    function appendChatMessage(sender, text, color) {
+      const box = document.getElementById('chat-messages');
+      const row = document.createElement('div');
+      row.innerHTML = `<b class="${color}">${escapeHtml(sender)}:</b> <span class="text-zinc-200">${escapeHtml(text)}</span>`;
+      box.appendChild(row);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    // =========================================================================
+    // 13. SETTINGS, TOUCH CONTROLS & NAVIGATION
+    // =========================================================================
+    function setGraphicsQuality(level) {
+      saveData.graphics = level;
+      persistSaveData();
+      ['low', 'medium', 'high'].forEach(l => {
+        document.getElementById(`gfx-${l}`).className = l === level
+          ? 'py-2 rounded-xl bg-red-600 border border-red-400 text-xs font-bold text-white'
+          : 'py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-zinc-300';
+      });
+      if (!renderer) return;
+      if (level === 'low') { renderer.setPixelRatio(0.8); renderer.shadowMap.enabled = false; scene.fog.density = 0.0045; }
+      else if (level === 'medium') { renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); renderer.shadowMap.enabled = true; scene.fog.density = 0.0022; }
+      else { renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); renderer.shadowMap.enabled = true; scene.fog.density = 0.0014; }
+    }
+
+    function toggleMobileControlsManual() {
+      const modes = ['auto', 'on', 'off'];
+      const next = modes[(modes.indexOf(saveData.touchMode) + 1) % modes.length];
+      saveData.touchMode = next;
+      persistSaveData();
+      applyMobileControlsVisibility();
+    }
+
+    function applyMobileControlsVisibility() {
+      const el = document.getElementById('mobile-controls');
+      const btn = document.getElementById('toggle-touch-btn');
+      const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+      const show = saveData.touchMode === 'on' || (saveData.touchMode === 'auto' && isTouchDevice);
+      el.classList.toggle('hidden', !show);
+      btn.textContent = saveData.touchMode === 'auto' ? 'Auto' : saveData.touchMode === 'on' ? 'Activado' : 'Oculto';
+    }
+
+    function updateApSpeed(val) {
+      saveData.apSpeed = parseInt(val, 10);
+      document.getElementById('ap-speed-val').textContent = `${val} km/h`;
+      persistSaveData();
+    }
+
+    function updateVolume(val) {
+      saveData.volume = parseInt(val, 10) / 100;
+      document.getElementById('vol-val').textContent = `${val}%`;
+      persistSaveData();
+    }
+
+    function openSettingsModal() { document.getElementById('settings-modal').classList.remove('hidden'); }
+    function closeSettingsModal() { document.getElementById('settings-modal').classList.add('hidden'); }
+    function toggleMultiplayerModal(show) {
+      document.getElementById('multiplayer-modal').classList.toggle('hidden', !show);
+      if (show) renderConnectedPeersList();
+    }
+
+    function startGame() {
+      persistSaveData();
+      initAudio();
+      document.getElementById('main-menu').classList.add('hidden');
+      document.getElementById('game-hud').classList.remove('hidden');
+      document.getElementById('mini-chat-box').classList.remove('hidden');
+      applyMobileControlsVisibility();
+      initPeerJS();
+    }
+
+    function returnToMenu() {
+      toggleInfotainment(false);
+      document.getElementById('game-hud').classList.add('hidden');
+      document.getElementById('mini-chat-box').classList.add('hidden');
+      document.getElementById('mobile-controls').classList.add('hidden');
+      document.getElementById('main-menu').classList.remove('hidden');
+      renderGarage();
+    }
+
+    function resetCarPosition() {
+      exitRideAlong(true);
+      carState.speed = 0; carState.y = 0; carState.vy = 0; carState.steerAngle = 0;
+    }
+
+    // =========================================================================
+    // 14. INPUT LISTENERS & MAIN ANIMATION LOOP
+    // =========================================================================
+    function setupInputListeners() {
+      window.addEventListener('keydown', e => {
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        const k = e.key.toLowerCase();
+        if (k === 'w' || e.key === 'ArrowUp') keys.w = true;
+        if (k === 's' || e.key === 'ArrowDown') keys.s = true;
+        if (k === 'a' || e.key === 'ArrowLeft') keys.a = true;
+        if (k === 'd' || e.key === 'ArrowRight') keys.d = true;
+        if (e.code === 'Space') keys.space = true;
+        if (k === 'c') toggleCameraView();
+        if (k === 't') toggleInfotainment();
+        if (k === 'p') toggleAutopilot();
+        if (k === 'v') triggerVoiceAI();
+        if (k === 'g') toggleDoorsAction();
+      });
+
+      window.addEventListener('keyup', e => {
+        const k = e.key.toLowerCase();
+        if (k === 'w' || e.key === 'ArrowUp') keys.w = false;
+        if (k === 's' || e.key === 'ArrowDown') keys.s = false;
+        if (k === 'a' || e.key === 'ArrowLeft') keys.a = false;
+        if (k === 'd' || e.key === 'ArrowRight') keys.d = false;
+        if (e.code === 'Space') keys.space = false;
+      });
+
+      const canvas = document.getElementById('game-canvas');
+      canvas.addEventListener('mousedown', e => { isDraggingMouse = true; prevMouseX = e.clientX; prevMouseY = e.clientY; });
+      window.addEventListener('mouseup', () => { isDraggingMouse = false; });
+      window.addEventListener('mousemove', e => {
+        if (!isDraggingMouse) return;
+        camYawOffset -= (e.clientX - prevMouseX) * 0.006;
+        camPitchOffset = THREE.MathUtils.clamp(camPitchOffset + (e.clientY - prevMouseY) * 0.004, -0.2, 0.7);
+        prevMouseX = e.clientX; prevMouseY = e.clientY;
+      });
+
+      const bindTouch = (id, keyName) => {
+        const el = document.getElementById(id);
+        el.addEventListener('pointerdown', e => { e.preventDefault(); keys[keyName] = true; });
+        el.addEventListener('pointerup', e => { e.preventDefault(); keys[keyName] = false; });
+        el.addEventListener('pointerleave', () => { keys[keyName] = false; });
+      };
+      bindTouch('btn-gas', 'w');
+      bindTouch('btn-brake', 's');
+      bindTouch('btn-left', 'a');
+      bindTouch('btn-right', 'd');
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    let lastTime = performance.now();
+    let frameCount = 0;
+
+    function animate(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      frameCount++;
+
+      updateVehiclePhysics(dt);
+      updateAIEntities(dt);
+      updateCamera();
+
+      if (lightShowActive) {
+        const flash = Math.sin(now * 0.015) > 0;
+        headlights.forEach((h, i) => { h.visible = (i % 2 === 0) ? flash : !flash; });
+      }
+      if (santaModeActive && snowParticles) {
+        snowParticles.position.set(carState.x, 0, carState.z);
+        snowParticles.rotation.y += 0.2 * dt;
+      }
+
+      if (frameCount % 6 === 0) {
+        evaluateProximityAndSentry(now);
+        updateCockpitScreenTexture();
+        animateScreenCanvases();
+        broadcastPeerState();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      loadSaveData();
+      renderGarage();
+      renderFMStationsGrid();
+      initThreeWorld();
+      setGraphicsQuality(saveData.graphics);
+      renderer.setAnimationLoop(animate);
+    };
+  </script>
+</body>
+</html>
