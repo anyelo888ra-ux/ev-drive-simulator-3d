@@ -11,8 +11,8 @@ Este proyecto utiliza una arquitectura dual para garantizar disponibilidad conti
 
 | Rol | Plataforma | Enlace | Descripción |
 | :--- | :--- | :--- | :--- |
-| ▲ **Servidor Principal** | **Vercel** | `https://ev-drive-simulator-3d.vercel.app` | Despliegue principal de alta velocidad |
-| 🛡️ **Servidor de Respaldo** | **GitHub Pages** | `https://anyelo888ra-ux.github.io/ev-drive-simulator-3d/` | Espejo automático por si Vercel cae o está en mantenimiento |
+| ▲ **Servidor Principal** | **Vercel** | [vercel](https://ev-drive-simulator-3d.vercel.app) | Despliegue principal de alta velocidad |
+| 🛡️ **Servidor de Respaldo** | **GitHub Pages** | [github page](https://anyelo888ra-ux.github.io/ev-drive-simulator-3d/) | Espejo automático por si Vercel cae o está en mantenimiento |
 
 - **Selector de Versiones (`index.html`):** Detecta automáticamente si estás en Vercel o en GitHub Pages y ofrece acceso directo a ambos nodos.
 - **Carpeta `versions/`:** Contiene cada lanzamiento en un único archivo HTML autocontenido (`v1.html`, `v2.html`, `v3.html`) con rutas relativas compatibles en ambos servidores.
